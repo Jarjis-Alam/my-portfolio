@@ -17,6 +17,7 @@ import {
   renderCodeSnippetHTML,
   mountLanguageBar,
 } from "./cs-features.js?v=1";
+import { renderTradeoffsHTML } from "./cs-lab.js?v=1";
 import {
   attachMagnetic,
   animateOdometerCoins,
@@ -505,6 +506,7 @@ export class GameUI {
           <button type="button" class="filter-pill is-active" data-ptab="overview" role="tab" aria-selected="true">OVERVIEW</button>
           <button type="button" class="filter-pill" data-ptab="arch" role="tab" aria-selected="false">ARCHITECTURE</button>
           <button type="button" class="filter-pill" data-ptab="code" role="tab" aria-selected="false">CODE &amp; DESIGN</button>
+          <button type="button" class="filter-pill" data-ptab="tradeoffs" role="tab" aria-selected="false">TRADEOFFS</button>
           <button type="button" class="filter-pill" data-ptab="stack" role="tab" aria-selected="false">TECH STACK</button>
           <button type="button" class="filter-pill" data-ptab="gh" role="tab" aria-selected="false">LIVE REPOS</button>
         </div>
@@ -546,6 +548,8 @@ export class GameUI {
           tabBody.innerHTML = `<p class="rpg-label">SYSTEM FLOW DIAGRAM</p>${renderArchitectureDiagram(project.theme)}<p class="rpg-text" style="margin-top:10px;font-size:12px;">High-level component flow based on ${project.title}'s verified implementation highlights.</p>`;
         } else if (tab === "code") {
           tabBody.innerHTML = renderCodeSnippetHTML(project.id);
+        } else if (tab === "tradeoffs") {
+          tabBody.innerHTML = renderTradeoffsHTML(project.id);
         } else if (tab === "stack") {
           tabBody.innerHTML = `<p class="rpg-label">TECHNOLOGIES USED</p><ul class="rpg-chip-list">${project.technologies.map((d) => `<li>${d}</li>`).join("")}</ul>`;
         } else if (tab === "gh") {
@@ -659,6 +663,26 @@ export class GameUI {
         <span class="nav-jump-code">⬡</span>
         <span>SKILL GRAPH</span>
         <span class="nav-jump-sec">Map</span>
+      </button>` +
+      `<button type="button" class="nav-jump-btn" id="queryLabMenuBtn" style="color:#b9e4f2;">
+        <span class="nav-jump-code">SQL</span>
+        <span>QUERY LAB</span>
+        <span class="nav-jump-sec">RAG</span>
+      </button>` +
+      `<button type="button" class="nav-jump-btn" id="astarMenuBtn" style="color:#69e4ff;">
+        <span class="nav-jump-code">A*</span>
+        <span>A* DEBUG</span>
+        <span class="nav-jump-sec">Key P</span>
+      </button>` +
+      `<button type="button" class="nav-jump-btn" id="controlsMenuBtn">
+        <span class="nav-jump-code">?</span>
+        <span>CONTROLS</span>
+        <span class="nav-jump-sec">Keys</span>
+      </button>` +
+      `<button type="button" class="nav-jump-btn" id="changelogMenuBtn">
+        <span class="nav-jump-code">v2</span>
+        <span>CHANGELOG</span>
+        <span class="nav-jump-sec">Log</span>
       </button>` +
       `<button type="button" class="nav-jump-btn" id="courseworkMenuBtn">
         <span class="nav-jump-code">▤</span>

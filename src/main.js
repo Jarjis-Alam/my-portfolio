@@ -3,7 +3,7 @@
 import { CERTIFICATES, LOCATIONS, PROJECTS, SKILL_CATEGORIES } from "./data.js?v=2";
 import { audio } from "./audio.js?v=9";
 import { GameWorld, MAP_COLS, MAP_ROWS, TILE, WORLD_H, WORLD_W } from "./world.js?v=4";
-import { GameUI } from "./ui.js?v=9";
+import { GameUI } from "./ui.js?v=10";
 import { drawPlayer } from "./sprites.js?v=2";
 import { createSpring } from "./motion.js?v=2";
 import { InteriorRoom, hasInterior } from "./interiors.js?v=5";
@@ -32,6 +32,11 @@ import {
   renderCourseworkHTML,
   printDevConsoleBanner,
 } from "./cs-features.js?v=1";
+import {
+  renderControlsSheetHTML,
+  renderChangelogHTML,
+  mountQueryLab,
+} from "./cs-lab.js?v=1";
 
 const SESSION_STARTED = "pixelverse_started_v1";
 
@@ -1139,6 +1144,48 @@ function loop(now) {
     drawMinimap(minimapCanvas, player, world, visited);
   }
   cutscene.render(elapsed);
+
+  // Live A* Pathfinding Visualizer Overlay (toggle with P)
+  if (showAstarOverlay && moveTarget && Array.isArray(moveTarget.path) && moveTarget.path.length) {
+    ctx.save();
+    if (Math.abs(zoom - 1) > 0.001) {
+      ctx.translate(view.w / 2, view.h / 2);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-view.w / 2, -view.h / 2);
+    }
+    ctx.scale(view.scale, view.scale);
+    ctx.translate(-Math.round(view.camX), -Math.round(view.camY));
+    ctx.strokeStyle = "rgba(105, 228, 255, 0.9)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(player.x, player.y);
+    for (const wp of moveTarget.path) ctx.lineTo(wp.x, wp.y);
+    ctx.stroke();
+    for (const wp of moveTarget.path) {
+      ctx.fillStyle = "rgba(245, 209, 107, 0.9)";
+      ctx.fillRect(Math.round(wp.x - 2), Math.round(wp.y - 2), 4, 4);
+    }
+    ctx.restore();
+  }
+
+  // Minecraft-style F3 Engine Inspector HUD
+  if (showEngineHud && engineHudEl) {
+    fpsFrames++;
+    fpsAccum += dt;
+    if (fpsAccum >= 0.25) {
+      lastFps = Math.round(fpsFrames / fpsAccum);
+      fpsFrames = 0;
+      fpsAccum = 0;
+    }
+    engineHudEl.textContent =
+      `THE PIXELVERSE ENGINE\n` +
+      `FPS: ${lastFps} (${(dt * 1000).toFixed(1)} ms)\n` +
+      `POS: (${(player.x / TILE).toFixed(1)}, ${(player.y / TILE).toFixed(1)})\n` +
+      `SCENE: ${activeInterior ? activeInterior.id.toUpperCase() : "OVERWORLD"}\n` +
+      `MODE: ${atmosphere.timeMode.id.toUpperCase()} / ${atmosphere.weatherMode}\n` +
+      `A*: ${showAstarOverlay ? "ON" : "OFF"} (${moveTarget?.path?.length || 0} nodes)\n` +
+      `COINS: ${gameplay.coinsCollected.size}/${INITIAL_COINS.length}  PTS: ${arcade.score}`;
+  }
 }
 
 requestAnimationFrame(loop);
@@ -1345,5 +1392,84 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     if (ui.isModalOpen() && ui.activeModalId === "terminal") ui.closeModal();
     else openTerminal();
+  } else if (e.key === "F3") {
+    e.preventDefault();
+    toggleEngineHud();
+  } else if ((e.key === "p" || e.key === "P") && started && !ui.isModalOpen() && !cutscene.active && document.activeElement?.tagName !== "INPUT") {
+    toggleAstarOverlay();
+  } else if (e.key === "?" && started && !cutscene.active && document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "TEXTAREA") {
+    e.preventDefault();
+    openControlsSheet();
   }
 });
+
+// =========================================================
+// CS LAB: A* VISUALIZER (P), F3 HUD, SQL/RAG LAB, CONTROLS,
+// AND GIT-STYLE CHANGELOG
+// =========================================================
+let showAstarOverlay = false;
+let showEngineHud = false;
+let fpsFrames = 0;
+let fpsAccum = 0;
+let lastFps = 60;
+const engineHudEl = document.getElementById("engineHud");
+
+function toggleAstarOverlay() {
+  showAstarOverlay = !showAstarOverlay;
+  audio.playSelect();
+  ui.showAchievement({
+    title: showAstarOverlay ? "A* Debug: ON" : "A* Debug: OFF",
+    desc: showAstarOverlay ? "Click anywhere to visualize live A* waypoints." : "Pathfinding overlay hidden.",
+  });
+}
+
+function toggleEngineHud() {
+  showEngineHud = !showEngineHud;
+  if (engineHudEl) engineHudEl.hidden = !showEngineHud;
+  audio.playSelect();
+}
+
+function openQueryLab() {
+  audio.playConfirm();
+  ui.openCustomModal({
+    id: "querylab",
+    code: "CLIENT-SIDE LAB",
+    title: "SQL & RAG LAB",
+    npc: "Database Architect",
+    greeting: "Run SQL-style filters or test Lumora-style chunk ranking live.",
+    color: "#69B7D8",
+    html: `<div id="queryLabMount"></div>`,
+    onMount: (body) => mountQueryLab(body.querySelector("#queryLabMount")),
+  });
+}
+
+function openControlsSheet() {
+  audio.playConfirm();
+  ui.openCustomModal({
+    id: "controls",
+    code: "SNES MANUAL",
+    title: "CONTROLS",
+    npc: "Game Keeper",
+    greeting: "Every keyboard shortcut and hidden command in THE PIXELVERSE.",
+    color: "#F5D16B",
+    html: renderControlsSheetHTML(),
+  });
+}
+
+function openChangelog() {
+  audio.playConfirm();
+  ui.openCustomModal({
+    id: "changelog",
+    code: "RELEASE NOTES",
+    title: "CHANGELOG",
+    npc: "Build Log",
+    greeting: "Version history of how THE PIXELVERSE evolved.",
+    color: "#8C72BC",
+    html: renderChangelogHTML(),
+  });
+}
+
+document.getElementById("queryLabMenuBtn")?.addEventListener("click", () => { closeNavDrop(); openQueryLab(); });
+document.getElementById("astarMenuBtn")?.addEventListener("click", () => { closeNavDrop(); toggleAstarOverlay(); });
+document.getElementById("controlsMenuBtn")?.addEventListener("click", () => { closeNavDrop(); openControlsSheet(); });
+document.getElementById("changelogMenuBtn")?.addEventListener("click", () => { closeNavDrop(); openChangelog(); });
