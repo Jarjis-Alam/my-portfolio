@@ -8,10 +8,26 @@ import {
   mix,
   clamp,
   rollDigits,
+  io,
+  expo,
+  kf,
+  seg,
   SPRING_PRESETS,
 } from "../d3motion-pro/scripts/d3motion-core.js";
 
-export { createSpring, soft, spring, mix, clamp, rollDigits, SPRING_PRESETS };
+export {
+  createSpring,
+  soft,
+  spring,
+  mix,
+  clamp,
+  rollDigits,
+  io,
+  expo,
+  kf,
+  seg,
+  SPRING_PRESETS,
+};
 
 const reducedMotion =
   typeof window !== "undefined" &&
@@ -471,6 +487,120 @@ export function playParticleTransition(canvasEl, screenEl, cardEl, onRevealed) {
     },
   };
 
+  registerSpringTask(task);
+}
+
+// Iconic 16-bit SNES Zelda/Pokemon circular iris wipe transition using d3motion `io` quintic easing
+export function playIrisTransition(canvasEl, midCallback) {
+  if (reducedMotion || !canvasEl) {
+    midCallback?.();
+    return;
+  }
+  const ctx = canvasEl.getContext("2d");
+  const w = Math.max(320, Math.floor(window.innerWidth));
+  const h = Math.max(240, Math.floor(window.innerHeight));
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvasEl.width = Math.floor(w * dpr);
+  canvasEl.height = Math.floor(h * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  canvasEl.classList.add("is-active");
+
+  const cx = w / 2;
+  const cy = h / 2;
+  const maxR = Math.hypot(cx, cy) + 20;
+  const start = performance.now();
+  const halfDur = 0.28;
+  let swapped = false;
+
+  const task = {
+    step() {
+      const t = (performance.now() - start) / 1000;
+      ctx.clearRect(0, 0, w, h);
+
+      let r = 0;
+      if (t < halfDur) {
+        const p = io(clamp(t / halfDur));
+        r = mix(maxR, 0, p);
+      } else {
+        if (!swapped) {
+          swapped = true;
+          midCallback?.();
+        }
+        const p = io(clamp((t - halfDur) / halfDur));
+        r = mix(0, maxR, p);
+      }
+
+      ctx.fillStyle = "#101928";
+      ctx.beginPath();
+      ctx.rect(0, 0, w, h);
+      if (r > 1) ctx.arc(cx, cy, r, 0, Math.PI * 2, true);
+      ctx.fill("evenodd");
+
+      if (t >= halfDur * 2) {
+        ctx.clearRect(0, 0, w, h);
+        canvasEl.classList.remove("is-active");
+        if (!swapped) midCallback?.();
+        return true;
+      }
+      return false;
+    },
+    snap() {
+      ctx.clearRect(0, 0, w, h);
+      canvasEl.classList.remove("is-active");
+      if (!swapped) midCallback?.();
+    },
+  };
+  registerSpringTask(task);
+}
+
+// Rolling odometer animation for Coin count & Arcade Score (`rollDigits`)
+export function animateOdometerCoins(el, prevCount, nextCount, total, prevScore, nextScore) {
+  if (!el) return;
+  const pScoreStr = String(prevScore).padStart(4, "0");
+  const nScoreStr = String(nextScore).padStart(4, "0");
+  if (reducedMotion || (prevCount === nextCount && prevScore === nextScore)) {
+    el.textContent = `★ ${nextCount} / ${total} · PTS ${nScoreStr}`;
+    return;
+  }
+  const start = performance.now();
+  const dur = 0.5;
+  const task = {
+    step() {
+      const l = (performance.now() - start) / 1000;
+      const cHtml = prevCount === nextCount ? String(nextCount) : rollDigits(String(prevCount), String(nextCount), l, dur, 0.04);
+      const sHtml = prevScore === nextScore ? nScoreStr : rollDigits(pScoreStr, nScoreStr, l, dur, 0.03);
+      el.innerHTML = `★ ${cHtml} / ${total} · PTS ${sHtml}`;
+      if (l >= dur + 0.14) {
+        el.textContent = `★ ${nextCount} / ${total} · PTS ${nScoreStr}`;
+        return true;
+      }
+      return false;
+    },
+    snap() {
+      el.textContent = `★ ${nextCount} / ${total} · PTS ${nScoreStr}`;
+    },
+  };
+  registerSpringTask(task);
+}
+
+// Spring overshoot entrance for floating RPG location banner ribbon
+export function springBannerPulse(el) {
+  if (!el || reducedMotion) return;
+  const s = createSpring(0, "pop");
+  s.setTarget(1, "pop");
+  el.style.transform = "translate(-50%, -18px) scale(0.9)";
+  const task = {
+    step(dt) {
+      const v = s.step(dt);
+      const y = mix(-18, 0, v);
+      const sc = mix(0.9, 1, v);
+      el.style.transform = `translate(-50%, ${y.toFixed(2)}px) scale(${sc.toFixed(4)})`;
+      return s.isSettled(0.002);
+    },
+    snap() {
+      el.style.transform = "";
+    },
+  };
   registerSpringTask(task);
 }
 

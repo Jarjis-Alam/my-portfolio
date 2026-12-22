@@ -8,18 +8,29 @@ import {
   PROJECTS,
   SKILL_CATEGORIES,
 } from "./data.js?v=2";
-import { audio } from "./audio.js";
+import { audio } from "./audio.js?v=9";
+import {
+  renderArchitectureDiagram,
+  mountGithubFeed,
+} from "./features.js?v=1";
+import {
+  renderCodeSnippetHTML,
+  mountLanguageBar,
+} from "./cs-features.js?v=1";
 import {
   attachMagnetic,
+  animateOdometerCoins,
   animateQuestCounter,
   animateStartExit,
   createModalSpring,
   createPromptSpring,
+  playIrisTransition,
   playParticleTransition,
+  springBannerPulse,
   springToastIn,
   springToastOut,
   staggerSpringReveal,
-} from "./motion.js";
+} from "./motion.js?v=2";
 
 // Crisp pixel-art SVG emblems for each real project (no blur, pure crisp rects)
 function projectPixelArt(theme, accent) {
@@ -305,6 +316,9 @@ export class GameUI {
     attachMagnetic(this.skipBtn, 0.2);
     attachMagnetic(this.navMenuBtn, 0.18);
     attachMagnetic(this.audioBtn, 0.18);
+    attachMagnetic(this.modalClose, 0.16);
+    this.prevCoins = 0;
+    this.prevScore = 0;
     attachMagnetic(this.exitInteriorBtn, 0.2);
     attachMagnetic(this.modalClose, 0.2);
 
@@ -401,6 +415,9 @@ export class GameUI {
       audio.playSelect();
       const isOpen = this.navDropdown.classList.toggle("is-open");
       this.navMenuBtn.setAttribute("aria-expanded", String(isOpen));
+      if (isOpen) {
+        staggerSpringReveal(this.navDropdown, "button, a", 0.025, 0.36);
+      }
     });
 
     this.audioBtn.addEventListener("click", () => {
@@ -421,6 +438,7 @@ export class GameUI {
     if (this.bannerTimer) clearTimeout(this.bannerTimer);
     this.locationBanner.textContent = `— ${text} —`;
     this.locationBanner.classList.add("is-visible");
+    springBannerPulse(this.locationBanner);
     this.bannerTimer = setTimeout(() => {
       this.locationBanner.classList.remove("is-visible");
     }, 1700);
@@ -444,6 +462,10 @@ export class GameUI {
   }
 
   runSceneFade(midCallback) {
+    if (this.transitionCanvas) {
+      playIrisTransition(this.transitionCanvas, midCallback);
+      return;
+    }
     if (!this.sceneFade) {
       midCallback();
       return;
@@ -471,7 +493,7 @@ export class GameUI {
     this.modal.style.setProperty("--loc-color", project.accent);
     this.modalBody.innerHTML = `
       <div class="rpg-card">
-        <div class="project-head" style="margin-bottom: 14px;">
+        <div class="project-head" style="margin-bottom: 12px;">
           ${projectPixelArt(project.theme, project.accent)}
           <div>
             <span class="project-idx">${project.period}</span>
@@ -479,15 +501,20 @@ export class GameUI {
             <span class="project-type">${project.type}</span>
           </div>
         </div>
-        <p class="rpg-text">${project.summary}</p>
-        <p class="rpg-label" style="margin-top: 14px;">IMPLEMENTATION HIGHLIGHTS</p>
-        <ul class="rpg-bullet-list">
-          ${project.highlights.map((h) => `<li>${h}</li>`).join("")}
-        </ul>
-        <p class="rpg-label" style="margin-top: 14px;">TECHNOLOGIES</p>
-        <ul class="rpg-chip-list">
-          ${project.technologies.map((d) => `<li>${d}</li>`).join("")}
-        </ul>
+        <div class="proj-tabs" role="tablist" aria-label="Case study sections">
+          <button type="button" class="filter-pill is-active" data-ptab="overview" role="tab" aria-selected="true">OVERVIEW</button>
+          <button type="button" class="filter-pill" data-ptab="arch" role="tab" aria-selected="false">ARCHITECTURE</button>
+          <button type="button" class="filter-pill" data-ptab="code" role="tab" aria-selected="false">CODE &amp; DESIGN</button>
+          <button type="button" class="filter-pill" data-ptab="stack" role="tab" aria-selected="false">TECH STACK</button>
+          <button type="button" class="filter-pill" data-ptab="gh" role="tab" aria-selected="false">LIVE REPOS</button>
+        </div>
+        <div id="projTabBody">
+          <p class="rpg-text">${project.summary}</p>
+          <p class="rpg-label" style="margin-top: 12px;">IMPLEMENTATION HIGHLIGHTS</p>
+          <ul class="rpg-bullet-list">
+            ${project.highlights.map((h) => `<li>${h}</li>`).join("")}
+          </ul>
+        </div>
         <div style="margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
           ${
             project.url
@@ -502,6 +529,32 @@ export class GameUI {
         </div>
       </div>
     `;
+    const tabBody = document.getElementById("projTabBody");
+    this.modalBody.querySelectorAll("[data-ptab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        audio.playSelect();
+        this.modalBody.querySelectorAll("[data-ptab]").forEach((b) => {
+          b.classList.remove("is-active");
+          b.setAttribute("aria-selected", "false");
+        });
+        btn.classList.add("is-active");
+        btn.setAttribute("aria-selected", "true");
+        const tab = btn.dataset.ptab;
+        if (tab === "overview") {
+          tabBody.innerHTML = `<p class="rpg-text">${project.summary}</p><p class="rpg-label" style="margin-top:12px;">IMPLEMENTATION HIGHLIGHTS</p><ul class="rpg-bullet-list">${project.highlights.map((h) => `<li>${h}</li>`).join("")}</ul>`;
+        } else if (tab === "arch") {
+          tabBody.innerHTML = `<p class="rpg-label">SYSTEM FLOW DIAGRAM</p>${renderArchitectureDiagram(project.theme)}<p class="rpg-text" style="margin-top:10px;font-size:12px;">High-level component flow based on ${project.title}'s verified implementation highlights.</p>`;
+        } else if (tab === "code") {
+          tabBody.innerHTML = renderCodeSnippetHTML(project.id);
+        } else if (tab === "stack") {
+          tabBody.innerHTML = `<p class="rpg-label">TECHNOLOGIES USED</p><ul class="rpg-chip-list">${project.technologies.map((d) => `<li>${d}</li>`).join("")}</ul>`;
+        } else if (tab === "gh") {
+          tabBody.innerHTML = `<div id="ghLangSlot" style="margin-bottom:12px;"></div><div id="ghRepoSlot"></div>`;
+          mountLanguageBar(tabBody.querySelector("#ghLangSlot"));
+          mountGithubFeed(tabBody.querySelector("#ghRepoSlot"));
+        }
+      });
+    });
     document.getElementById("prevProjBtn")?.addEventListener("click", () => {
       audio.playSelect();
       this.openProjectModal(prevProj);
@@ -597,6 +650,41 @@ export class GameUI {
         <span>DOWNLOAD RESUME</span>
         <span class="nav-jump-sec">PDF</span>
       </a>` +
+      `<button type="button" class="nav-jump-btn" id="terminalMenuBtn" style="color:#7ee787;">
+        <span class="nav-jump-code">&gt;_</span>
+        <span>TERMINAL</span>
+        <span class="nav-jump-sec">Shell</span>
+      </button>` +
+      `<button type="button" class="nav-jump-btn" id="skillGraphMenuBtn" style="color:#b9e4f2;">
+        <span class="nav-jump-code">⬡</span>
+        <span>SKILL GRAPH</span>
+        <span class="nav-jump-sec">Map</span>
+      </button>` +
+      `<button type="button" class="nav-jump-btn" id="courseworkMenuBtn">
+        <span class="nav-jump-code">▤</span>
+        <span>COURSEWORK</span>
+        <span class="nav-jump-sec">CS Core</span>
+      </button>` +
+      `<button type="button" class="nav-jump-btn" id="briefingMenuBtn" style="color:#b9e4f2;">
+        <span class="nav-jump-code">⚡</span>
+        <span>BRIEFING</span>
+        <span class="nav-jump-sec">1-Click</span>
+      </button>` +
+      `<button type="button" class="nav-jump-btn" id="mapMenuBtn">
+        <span class="nav-jump-code">◎</span>
+        <span>WORLD MAP</span>
+        <span class="nav-jump-sec">Warp</span>
+      </button>` +
+      `<button type="button" class="nav-jump-btn" id="trophiesMenuBtn" style="color:var(--yellow);">
+        <span class="nav-jump-code">★</span>
+        <span>TROPHIES</span>
+        <span class="nav-jump-sec">Badges</span>
+      </button>` +
+      `<button type="button" class="nav-jump-btn" id="snakeMenuBtn" style="color:#88cc6e;">
+        <span class="nav-jump-code">◆</span>
+        <span>PIXEL SNAKE</span>
+        <span class="nav-jump-sec">Play</span>
+      </button>` +
       `<button type="button" class="nav-jump-btn" id="replayIntroBtn" style="color:var(--sky-light);">
         <span class="nav-jump-code">▶</span>
         <span>REPLAY INTRO</span>
@@ -638,7 +726,9 @@ export class GameUI {
 
   updateCoins(count, total, score = 0) {
     if (this.hudCoins) {
-      this.hudCoins.textContent = `★ ${count} / ${total} · PTS ${String(score).padStart(4, "0")}`;
+      animateOdometerCoins(this.hudCoins, this.prevCoins || 0, count, total, this.prevScore || 0, score);
+      this.prevCoins = count;
+      this.prevScore = score;
     }
   }
 
@@ -978,7 +1068,35 @@ export class GameUI {
     });
   }
 
+    openCustomModal({ id, code, title, npc, greeting, color = "#F5D16B", html, onMount, onCleanup }) {
+    if (this._customCleanup) { this._customCleanup(); this._customCleanup = null; }
+    this.activeModalId = id;
+    this.updateInteractPrompt(null);
+    this.modalCode.textContent = code;
+    this.modalTitle.textContent = title;
+    this.modalNpc.textContent = npc;
+    this.runTypewriter(greeting);
+    this.modalBody.innerHTML = html;
+    this.modal.style.setProperty("--loc-color", color);
+    if (onMount) {
+      const maybeCleanup = onMount(this.modalBody);
+      if (typeof maybeCleanup === "function") this._customCleanup = maybeCleanup;
+    }
+    if (typeof onCleanup === "function") {
+      const prev = this._customCleanup;
+      this._customCleanup = () => { prev?.(); onCleanup(); };
+    }
+    this.modalBackdrop.classList.add("is-open");
+    this.modal.classList.add("is-open");
+    this.modal.setAttribute("aria-hidden", "false");
+    this.modalBackdrop.setAttribute("aria-hidden", "false");
+    this.modalSpring.open();
+    this.modalClose.focus();
+  }
+
   openModal(loc) {
+    if (this._customCleanup) { this._customCleanup(); this._customCleanup = null; }
+    if (history.replaceState) history.replaceState(null, "", `#${loc.id}`);
     this.activeModalId = loc.id;
     this.updateInteractPrompt(null);
     this.modalCode.textContent = `LOCATION ${loc.code} · ${loc.section.toUpperCase()}`;
@@ -1006,6 +1124,7 @@ export class GameUI {
 
   closeModal() {
     if (!this.activeModalId) return;
+    if (this._customCleanup) { this._customCleanup(); this._customCleanup = null; }
     audio.playClose();
     this.activeModalId = null;
     this.modal.setAttribute("aria-hidden", "true");

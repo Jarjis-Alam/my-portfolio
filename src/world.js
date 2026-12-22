@@ -8,9 +8,10 @@ import {
   drawFountain,
   drawLantern,
   drawPlayer,
+  drawPlayerArrow,
   drawTree,
   drawWorldPrompt,
-} from "./sprites.js";
+} from "./sprites.js?v=2";
 
 export const TILE = 16;
 export const MAP_COLS = 40;
@@ -462,7 +463,7 @@ export class GameWorld {
     }
   }
 
-  render(ctx, player, tick, hoveredLocId, nearbyLoc, visitedSet, reducedMotion) {
+  render(ctx, player, tick, hoveredLocId, nearbyLoc, visitedSet, reducedMotion, timeId = "day") {
     this.renderGround(ctx, tick, reducedMotion);
 
     // Floating pond lily pads & tiny blooming lotus
@@ -480,6 +481,60 @@ export class GameWorld {
         ctx.fillStyle = "#F5A8B8";
         ctx.fillRect(lx + 2, ly, 2, 2);
       }
+    }
+
+    // Organic shoreline foam, mossy boulders & shimmering water caustics around north pond
+    if (!reducedMotion) {
+      for (const lp of this.lilyPads) {
+        const rx = Math.round(lp.x + 3);
+        const ry = Math.round(lp.y + 3);
+        const pulse = (Math.sin(tick * 2.2 + lp.x * 0.15) + 1) * 0.5;
+        ctx.fillStyle = `rgba(215, 244, 255, ${(0.12 + pulse * 0.18).toFixed(2)})`;
+        ctx.fillRect(rx - 4, ry + 3, 8, 1);
+      }
+      // Subtle animated water caustic glints inside pond
+      const pondX = 18 * TILE;
+      const pondY = 1 * TILE;
+      for (let i = 0; i < 6; i++) {
+        const cx = Math.round(pondX + ((i * 22 + tick * 7) % (4 * TILE)));
+        const cy = Math.round(pondY + 4 + ((i * 11) % (2 * TILE)));
+        const a = 0.22 + Math.sin(tick * 3.5 + i * 1.3) * 0.18;
+        ctx.fillStyle = `rgba(235, 250, 255, ${a.toFixed(2)})`;
+        ctx.fillRect(cx, cy, 4, 1);
+      }
+      // Water splash ripple ring when player stands close to pond or fountain
+      const dFount = Math.hypot(player.x - (this.fountain.x * TILE + 24), player.y - (this.fountain.y * TILE + 18));
+      if (dFount < 42) {
+        const rf = (tick * 1.4) % 1;
+        ctx.strokeStyle = `rgba(220, 245, 255, ${(0.45 * (1 - rf)).toFixed(2)})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(this.fountain.x * TILE + 24, this.fountain.y * TILE + 18, 10 + rf * 16, 4 + rf * 6, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // Swaying living tall grass tufts that physically bend as Jarjis walks through them
+    const tufts = [
+      [14, 10], [15, 11], [24, 10], [25, 11],
+      [13, 17], [14, 18], [26, 17], [27, 18],
+      [11, 13], [29, 13], [16, 22], [23, 22],
+      [8, 15], [32, 15], [10, 21], [30, 21],
+    ];
+    for (const [tx, ty] of tufts) {
+      const gx = tx * TILE + 4;
+      const gy = ty * TILE + 8;
+      const dist = Math.hypot(player.x - gx, player.y - gy);
+      const push = dist < 18 ? (player.x < gx ? 2 : -2) : 0;
+      const sway = reducedMotion ? 0 : Math.round(Math.sin(tick * 2.6 + tx + ty) * 1.1) + push;
+      ctx.fillStyle = "#2E6A3A";
+      ctx.fillRect(gx, gy, 1, 4);
+      ctx.fillRect(gx + 3, gy - 1, 1, 5);
+      ctx.fillRect(gx + 6, gy + 1, 1, 3);
+      ctx.fillStyle = "#7DC268";
+      ctx.fillRect(gx + sway, gy - 1, 1, 2);
+      ctx.fillRect(gx + 3 + sway, gy - 2, 1, 2);
+      ctx.fillRect(gx + 6 + sway, gy, 1, 2);
     }
 
     // Tiny mushrooms tucked beside tree groves
@@ -569,11 +624,80 @@ export class GameWorld {
 
     drawables.push({
       y: player.y + 2,
-      draw: () => drawPlayer(ctx, player.x, player.y, player.dir, player.frame, tick),
+      draw: () => {
+        const a = typeof player.alpha === "number" ? player.alpha : 1;
+        if (a <= 0.01) return;
+        const ax = typeof player.arrowX === "number" ? player.arrowX : player.x;
+        const ay = typeof player.arrowY === "number" ? player.arrowY : player.y;
+        if (a < 0.999) {
+          ctx.save();
+          ctx.globalAlpha = a;
+          drawPlayer(ctx, player.x, player.y, player.dir, player.frame, tick, Boolean(player.waving));
+          drawPlayerArrow(ctx, ax, ay, tick);
+          ctx.restore();
+        } else {
+          drawPlayer(ctx, player.x, player.y, player.dir, player.frame, tick, Boolean(player.waving));
+          drawPlayerArrow(ctx, ax, ay, tick);
+        }
+      },
     });
 
     drawables.sort((a, b) => a.y - b.y);
     for (const d of drawables) d.draw();
+
+    // Animated HD-2D architectural storytelling & warm bounce light per building
+    for (const loc of LOCATIONS) {
+      const bx = loc.x * TILE;
+      const by = loc.y * TILE;
+      const bw = loc.w * TILE;
+      const bh = loc.h * TILE;
+
+      // Directional long ground shadow shifting across DAY / DUSK / NIGHT
+      const shadowShift = timeId === "dusk" ? 10 : timeId === "night" ? 6 : 3;
+      ctx.fillStyle = timeId === "dusk" ? "rgba(48, 22, 58, 0.22)" : "rgba(16, 25, 40, 0.14)";
+      ctx.fillRect(bx + 4 + shadowShift, by + bh - 1, bw - 2, 4 + Math.round(shadowShift * 0.35));
+
+      if (!reducedMotion) {
+        if (loc.id === "forge") {
+          // Rising hot glowing ember sparks from the forge smelter chimney
+          for (let i = 0; i < 4; i++) {
+            const p = (tick * 0.9 + i * 0.27) % 1;
+            const ex = Math.round(bx + 18 + Math.sin(tick * 3 + i * 2) * 5);
+            const ey = Math.round(by - 6 - p * 24);
+            ctx.fillStyle = `rgba(255, 198, 92, ${(1 - p).toFixed(2)})`;
+            ctx.fillRect(ex, ey, i % 2 === 0 ? 2 : 1, 1);
+          }
+          // Warm flickering doorway bounce glow spilling across the plaza
+          const flick = 0.12 + Math.sin(tick * 8) * 0.05;
+          ctx.fillStyle = `rgba(255, 148, 66, ${flick.toFixed(2)})`;
+          ctx.fillRect(bx + bw - 38, by + bh - 2, 28, 8);
+        } else if (loc.id === "guild") {
+          // Subtle royal stained-glass light wash spilling south onto the stone steps
+          ctx.fillStyle = "rgba(185, 152, 255, 0.11)";
+          ctx.fillRect(bx + 18, by + bh, bw - 36, 9);
+          // Tiny waving pennant flags fluttering on the roof corners
+          const wave = Math.sin(tick * 5) > 0 ? 1 : 0;
+          ctx.fillStyle = "#F5D16B";
+          ctx.fillRect(bx + 6, by + 2, 2, 8);
+          ctx.fillStyle = "#8C72BC";
+          ctx.fillRect(bx + 8, by + 2 + wave, 6, 3);
+        } else if (loc.id === "inventory") {
+          // Observatory dome starlight sparkles rotating gently
+          for (let i = 0; i < 3; i++) {
+            const ang = tick * 1.4 + i * 2.1;
+            const sx = Math.round(bx + bw / 2 + Math.cos(ang) * 14);
+            const sy = Math.round(by + 10 + Math.sin(ang) * 5);
+            ctx.fillStyle = "rgba(215, 244, 255, 0.85)";
+            ctx.fillRect(sx, sy, 2, 2);
+          }
+        } else if (loc.id === "hometown") {
+          // Warm cozy porch lantern pool spilling onto the welcome step
+          const glow = 0.12 + Math.sin(tick * 3.2) * 0.03;
+          ctx.fillStyle = `rgba(255, 224, 130, ${glow.toFixed(2)})`;
+          ctx.fillRect(bx + bw / 2 - 14, by + bh - 2, 28, 9);
+        }
+      }
+    }
 
     // Active burst particles (discovery sparkles & walking dust puffs)
     for (const p of this.bursts) {
@@ -631,6 +755,14 @@ export class GameWorld {
           ctx.fillRect(bx + 4, by + 1, 2, 1);
         }
       }
+
+      // Foreground parallax canopy silhouettes drifting slightly faster near top corners
+      const pxShift = Math.round(Math.sin(tick * 0.55) * 3 - (player.x - WORLD_W / 2) * 0.04);
+      ctx.fillStyle = "rgba(18, 38, 28, 0.28)";
+      ctx.fillRect(-10 + pxShift, -4, 46, 12);
+      ctx.fillRect(-4 + pxShift, 6, 26, 8);
+      ctx.fillRect(WORLD_W - 38 + pxShift, -4, 48, 12);
+      ctx.fillRect(WORLD_W - 22 + pxShift, 6, 28, 8);
 
       // Soft pixel cloud shadows drifting across the village
       ctx.fillStyle = "rgba(23, 36, 58, 0.08)";

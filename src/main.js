@@ -1,12 +1,12 @@
 // Main game loop, input controller, camera, and start-screen live world
 
 import { CERTIFICATES, LOCATIONS, PROJECTS, SKILL_CATEGORIES } from "./data.js?v=2";
-import { audio } from "./audio.js?v=6";
-import { GameWorld, MAP_COLS, MAP_ROWS, TILE, WORLD_H, WORLD_W } from "./world.js";
-import { GameUI } from "./ui.js?v=4";
-import { drawPlayer } from "./sprites.js";
-import { createSpring } from "./motion.js";
-import { InteriorRoom, hasInterior } from "./interiors.js?v=3";
+import { audio } from "./audio.js?v=9";
+import { GameWorld, MAP_COLS, MAP_ROWS, TILE, WORLD_H, WORLD_W } from "./world.js?v=4";
+import { GameUI } from "./ui.js?v=9";
+import { drawPlayer } from "./sprites.js?v=2";
+import { createSpring } from "./motion.js?v=2";
+import { InteriorRoom, hasInterior } from "./interiors.js?v=5";
 import { Atmosphere, drawMinimap } from "./extras.js?v=7";
 import {
   ClassicGameplay,
@@ -18,6 +18,20 @@ import {
 import { findPath } from "./pathfinding.js";
 import { RetroArcade } from "./arcade.js";
 import { OverworldNPCs } from "./npcs.js";
+import { IntroCutscene } from "./cutscene.js?v=5";
+import {
+  renderBriefingHTML,
+  renderWorldMapHTML,
+  renderTrophiesHTML,
+  mountPixelSnake,
+  getSnakeBest,
+} from "./features.js?v=1";
+import {
+  mountTerminal,
+  mountSkillGraph,
+  renderCourseworkHTML,
+  printDevConsoleBanner,
+} from "./cs-features.js?v=1";
 
 const SESSION_STARTED = "pixelverse_started_v1";
 
@@ -219,6 +233,7 @@ const ui = new GameUI({
     started = false;
     moveTarget = null;
     keys.clear();
+    cutscene.reset();
     ui.playIntroSequence();
   },
   onResetGame: () => {
@@ -250,14 +265,43 @@ const ui = new GameUI({
     }
     ui.renderQuestChecklist(visited);
     ui.updateCoins(gameplay.coinsCollected.size, INITIAL_COINS.length);
+    audio.unlockBgm();
+    if (!activeInterior && !cutscene.hasCompleted()) {
+      cutscene.start(player, reducedMotion);
+    }
   },
 });
+
+const cutscene = new IntroCutscene({
+  audio,
+  onComplete: () => {
+    audio.playDiscover();
+    ui.showAchievement({
+      title: "YOU ARE NOW IN CONTROL",
+      desc: "Use WASD, arrow keys, or click any building to explore.",
+    });
+    canvas.focus?.();
+  },
+});
+
+// Start looping low-volume BGM immediately when browser permits, or on first interaction
+audio.unlockBgm();
+const unlockAudioOnce = () => {
+  audio.unlockBgm();
+  window.removeEventListener("pointerdown", unlockAudioOnce);
+  window.removeEventListener("keydown", unlockAudioOnce);
+};
+window.addEventListener("pointerdown", unlockAudioOnce, { passive: true });
+window.addEventListener("keydown", unlockAudioOnce, { passive: true });
 
 if (started) {
   ui.stopIntroVideo();
   ui.hideStartScreen();
   ui.renderQuestChecklist(visited);
   ui.updateCoins(gameplay.coinsCollected.size, INITIAL_COINS.length);
+  if (!activeInterior && !cutscene.hasCompleted()) {
+    cutscene.start(player, reducedMotion);
+  }
 } else if (reducedMotion) {
   ui.showStartCard(true);
 }
@@ -273,6 +317,9 @@ if (weatherBtn) {
 const view = { w: 640, h: 448, scale: 2, camX: 0, camY: 0 };
 const camSpringX = createSpring(0, "soft");
 const camSpringY = createSpring(0, "soft");
+const camZoomSpring = createSpring(1, "soft");
+const arrowXSpring = createSpring(player.x, "trail");
+const arrowYSpring = createSpring(player.y, "trail");
 let camInitialized = false;
 
 function resize() {
@@ -528,6 +575,20 @@ window.addEventListener("keydown", (e) => {
     return;
   }
 
+  // During the player introduction cutscene, route Enter / Space / Escape cleanly
+  if (cutscene.active) {
+    if (k === "enter" || k === " ") {
+      e.preventDefault();
+      cutscene.advance();
+    } else if (k === "escape") {
+      e.preventDefault();
+      cutscene.skip();
+    } else if (["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"].includes(k)) {
+      e.preventDefault();
+    }
+    return;
+  }
+
   // Konami code Easter Egg check
   if (started && gameplay.pushKonamiKey(k)) {
     audio.playQuestComplete();
@@ -617,7 +678,7 @@ window.addEventListener("blur", () => keys.clear());
 
 // Mouse hover & click on buildings, interior stations, or ground
 canvas.addEventListener("pointermove", (e) => {
-  if (!started || ui.isModalOpen()) return;
+  if (!started || cutscene.active || ui.isModalOpen()) return;
   const pt = screenToWorld(e.clientX, e.clientY);
   if (activeInterior) {
     const hit = activeInterior.findAtPoint(pt.x, pt.y);
@@ -631,7 +692,7 @@ canvas.addEventListener("pointermove", (e) => {
 });
 
 canvas.addEventListener("pointerdown", (e) => {
-  if (!started || ui.isModalOpen()) return;
+  if (!started || cutscene.active || ui.isModalOpen()) return;
   const pt = screenToWorld(e.clientX, e.clientY);
   if (activeInterior) {
     const hit = activeInterior.findAtPoint(pt.x, pt.y);
@@ -666,6 +727,7 @@ dpadButtons.forEach((btn) => {
   const dirKey = btn.dataset.dir;
   const startPress = (e) => {
     e.preventDefault();
+    if (!started || cutscene.active) return;
     keys.add(dirKey);
     moveTarget = null;
     btn.classList.add("is-pressed");
@@ -914,14 +976,16 @@ function updateCamera(dt) {
   const vh = view.h / view.scale;
   const mapW = activeInterior ? activeInterior.width : WORLD_W;
   const mapH = activeInterior ? activeInterior.height : WORLD_H;
+  const lookX = !activeInterior && !cutscene.active && player.frame > 0 ? (player.dir === "right" ? 10 : player.dir === "left" ? -10 : 0) : 0;
+  const lookY = !activeInterior && !cutscene.active && player.frame > 0 ? (player.dir === "down" ? 8 : player.dir === "up" ? -8 : 0) : 0;
   const targetX =
     vw >= mapW
       ? -(vw - mapW) / 2
-      : Math.max(0, Math.min(mapW - vw, player.x - vw / 2));
+      : Math.max(0, Math.min(mapW - vw, player.x + lookX - vw / 2));
   const targetY =
     vh >= mapH
       ? -(vh - mapH) / 2
-      : Math.max(0, Math.min(mapH - vh, player.y - vh / 2));
+      : Math.max(0, Math.min(mapH - vh, player.y + lookY - vh / 2));
 
   if (!camInitialized || reducedMotion) {
     camSpringX.snap(targetX);
@@ -960,6 +1024,8 @@ function loop(now) {
 
   if (!started) {
     renderIntroSprite(elapsed);
+  } else if (cutscene.active) {
+    cutscene.update(dt, player);
   } else if (!ui.isModalOpen()) {
     updatePlayer(dt);
   }
@@ -1008,21 +1074,44 @@ function loop(now) {
     if (!activeInterior) audio.playThunder(atmosphere.weatherMode === "RAIN");
   });
   updateCamera(dt);
+  const targetZoom = !reducedMotion && !activeInterior && !cutscene.active && nearbyLoc ? 1.06 : 1;
+  camZoomSpring.setTarget(targetZoom, "soft");
+  camZoomSpring.step(dt);
+  const zoom = camZoomSpring.value;
 
   // Background deep navy fill outside map edges
   ctx.fillStyle = activeInterior ? "#101928" : "#17243A";
   ctx.fillRect(0, 0, view.w, view.h);
 
   ctx.save();
+  if (Math.abs(zoom - 1) > 0.001) {
+    ctx.translate(view.w / 2, view.h / 2);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-view.w / 2, -view.h / 2);
+  }
   ctx.scale(view.scale, view.scale);
   ctx.translate(-Math.round(view.camX), -Math.round(view.camY));
-  const drawPlayerState = { ...player, y: player.y - arcade.jumpZ };
+  arrowXSpring.setTarget(player.x, "trail");
+  arrowYSpring.setTarget(player.y - arcade.jumpZ, "trail");
+  if (reducedMotion || cutscene.active) {
+    arrowXSpring.snap(player.x);
+    arrowYSpring.snap(player.y - arcade.jumpZ);
+  } else {
+    arrowXSpring.step(dt);
+    arrowYSpring.step(dt);
+  }
+  const drawPlayerState = {
+    ...player,
+    y: player.y - arcade.jumpZ,
+    arrowX: arrowXSpring.value,
+    arrowY: arrowYSpring.value,
+  };
   if (activeInterior) {
     activeInterior.render(ctx, drawPlayerState, elapsed, hoveredInteriorId, nearbyInterior, reducedMotion);
     arcade.renderShotsAndPopups(ctx);
     atmosphere.renderOverlay(ctx, world, elapsed, true, player);
   } else {
-    world.render(ctx, drawPlayerState, elapsed, hoveredLocId, nearbyLoc, visited, reducedMotion);
+    world.render(ctx, drawPlayerState, elapsed, hoveredLocId, nearbyLoc, visited, reducedMotion, atmosphere.timeMode.id);
     npcs.render(ctx, elapsed, nearbyNpc);
     atmosphere.renderFootprints(ctx);
     gameplay.renderWorldObjects(ctx, drawPlayerState, elapsed);
@@ -1046,9 +1135,215 @@ function loop(now) {
   }
   ctx.restore();
 
-  if (started && !activeInterior) {
+  if (started && !cutscene.active && !activeInterior) {
     drawMinimap(minimapCanvas, player, world, visited);
   }
+  cutscene.render(elapsed);
 }
 
 requestAnimationFrame(loop);
+
+// =========================================================
+// WIRE FUNCTIONAL PANELS: BRIEFING, WORLD MAP, TROPHIES,
+// PIXEL SNAKE, AUDIO MIXER, MOBILE QUICK-BAR & DEEP LINKS
+// =========================================================
+function openBriefing() {
+  audio.playConfirm();
+  ui.openCustomModal({
+    id: "briefing",
+    code: "EXPRESS OVERVIEW",
+    title: "RECRUITER BRIEFING",
+    npc: "Munshi Jarjis Alam",
+    greeting: "One-click summary of projects, experience, education, and resume.",
+    color: "#69B7D8",
+    html: renderBriefingHTML(),
+  });
+}
+
+function openWorldMap() {
+  audio.playConfirm();
+  ui.openCustomModal({
+    id: "worldmap",
+    code: "FAST TRAVEL",
+    title: "WORLD MAP",
+    npc: "Village Cartographer",
+    greeting: "Click any building to fast-travel straight to its interior.",
+    color: "#F5D16B",
+    html: renderWorldMapHTML(visited, gameplay.coinsCollected.size, INITIAL_COINS.length),
+    onMount: (body) => {
+      body.querySelectorAll("[data-warp-loc]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const loc = LOCATIONS.find((l) => l.id === btn.dataset.warpLoc);
+          ui.closeModal();
+          if (loc) enterLocation(loc);
+        });
+      });
+    },
+  });
+}
+
+function openTrophies() {
+  audio.playConfirm();
+  ui.openCustomModal({
+    id: "trophies",
+    code: "ACHIEVEMENTS",
+    title: "TROPHY CASE",
+    npc: "Guild Keeper",
+    greeting: "Exploration milestones and hidden secrets unlocked in THE PIXELVERSE.",
+    color: "#F5D16B",
+    html: renderTrophiesHTML({
+      visited,
+      coinsCollected: gameplay.coinsCollected.size,
+      totalCoins: INITIAL_COINS.length,
+      chestOpened: gameplay.chestOpened,
+      catches: gameplay.catches,
+      snakeBest: getSnakeBest(),
+      konami: gameplay.konamiUnlocked,
+    }),
+  });
+}
+
+function openSnakeGame() {
+  audio.playConfirm();
+  let cleanup = null;
+  ui.openCustomModal({
+    id: "snake",
+    code: "ARCADE CABINET",
+    title: "PIXEL SNAKE",
+    npc: "High Score Machine",
+    greeting: "Take a quick break! Scores save automatically to localStorage.",
+    color: "#64A85C",
+    html: `<div id="snakeMount"></div>`,
+    onMount: (body) => {
+      cleanup = mountPixelSnake(body.querySelector("#snakeMount"), audio);
+      return () => cleanup?.();
+    },
+  });
+}
+
+const closeNavDrop = () => {
+  document.getElementById("navDropdown")?.classList.remove("is-open");
+  document.getElementById("navMenuBtn")?.setAttribute("aria-expanded", "false");
+};
+document.getElementById("briefingMenuBtn")?.addEventListener("click", () => { closeNavDrop(); openBriefing(); });
+document.getElementById("mapMenuBtn")?.addEventListener("click", () => { closeNavDrop(); openWorldMap(); });
+document.getElementById("trophiesMenuBtn")?.addEventListener("click", () => { closeNavDrop(); openTrophies(); });
+document.getElementById("snakeMenuBtn")?.addEventListener("click", () => { closeNavDrop(); openSnakeGame(); });
+document.getElementById("mqMap")?.addEventListener("click", openWorldMap);
+document.getElementById("mqBrief")?.addEventListener("click", openBriefing);
+document.getElementById("mqSnake")?.addEventListener("click", openSnakeGame);
+document.getElementById("minimapWrap")?.addEventListener("dblclick", openWorldMap);
+
+// Compact Audio Volume Mixer popover
+const mixerBtn = document.getElementById("mixerBtn");
+const audioMixer = document.getElementById("audioMixer");
+if (mixerBtn && audioMixer) {
+  mixerBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = audioMixer.hidden;
+    audioMixer.hidden = !open;
+    mixerBtn.setAttribute("aria-expanded", String(open));
+    audio.playSelect();
+  });
+  document.getElementById("bgmVol")?.addEventListener("input", (e) => {
+    audio.setBgmVolume(parseFloat(e.target.value));
+  });
+  document.getElementById("sfxVol")?.addEventListener("input", (e) => {
+    audio.setSfxVolume(parseFloat(e.target.value));
+  });
+  document.getElementById("ambVol")?.addEventListener("input", (e) => {
+    audio.setAmbienceVolume(parseFloat(e.target.value));
+  });
+  document.addEventListener("click", (e) => {
+    if (!audioMixer.hidden && !audioMixer.contains(e.target) && e.target !== mixerBtn) {
+      audioMixer.hidden = true;
+      mixerBtn.setAttribute("aria-expanded", "false");
+    }
+  });
+}
+
+// Shareable deep links: #hometown, #forge, #guild, #inventory, #questboard, #meshpay, #vortex, #nexora, #lumora, #briefing, #map, #snake
+function applyDeepLinkHash() {
+  const hash = (window.location.hash || "").replace(/^#/, "").toLowerCase();
+  if (!hash || !started) return;
+  if (hash === "briefing") { openBriefing(); return; }
+  if (hash === "map") { openWorldMap(); return; }
+  if (hash === "trophies") { openTrophies(); return; }
+  if (hash === "snake") { openSnakeGame(); return; }
+  if (hash === "night" || hash === "dusk") {
+    atmosphere.timeIdx = hash === "dusk" ? 1 : 2;
+    if (timeBtn) { timeBtn.textContent = atmosphere.timeMode.label; timeBtn.dataset.time = atmosphere.timeMode.id; }
+    return;
+  }
+  const proj = PROJECTS.find((p) => p.id === hash);
+  if (proj) { ui.openProjectModal(proj); return; }
+  const loc = LOCATIONS.find((l) => l.id === hash);
+  if (loc) enterLocation(loc);
+}
+window.addEventListener("hashchange", applyDeepLinkHash);
+setTimeout(applyDeepLinkHash, 450);
+
+// =========================================================
+// CS STUDENT FEATURES: TERMINAL, SKILL GRAPH, COURSEWORK,
+// BACKTICK (`) HOTKEY & DEVTOOLS CONSOLE GREETING
+// =========================================================
+printDevConsoleBanner();
+
+function openTerminal() {
+  audio.playConfirm();
+  ui.openCustomModal({
+    id: "terminal",
+    code: "JARJISOS v1.0",
+    title: "TERMINAL",
+    npc: "Interactive Shell",
+    greeting: "Keyboard-first portfolio shell. Type 'help' to begin.",
+    color: "#7ee787",
+    html: `<div id="terminalMount"></div>`,
+    onMount: (body) =>
+      mountTerminal(body.querySelector("#terminalMount"), {
+        audio,
+        onOpenProject: (p) => ui.openProjectModal(p),
+        onClose: () => ui.closeModal(),
+      }),
+  });
+}
+
+function openSkillGraph() {
+  audio.playConfirm();
+  ui.openCustomModal({
+    id: "skillgraph",
+    code: "DEPENDENCY MAP",
+    title: "SKILL GRAPH",
+    npc: "Tech Architect",
+    greeting: "Explore how languages, frameworks, and tools connect to projects.",
+    color: "#69B7D8",
+    html: `<div id="skillGraphMount"></div>`,
+    onMount: (body) =>
+      mountSkillGraph(body.querySelector("#skillGraphMount"), (p) => ui.openProjectModal(p)),
+  });
+}
+
+function openCoursework() {
+  audio.playConfirm();
+  ui.openCustomModal({
+    id: "coursework",
+    code: "CS FOUNDATIONS",
+    title: "COURSEWORK",
+    npc: "Academic Archive",
+    greeting: "Core computer science subjects and verified security certificates.",
+    color: "#8C72BC",
+    html: renderCourseworkHTML(),
+  });
+}
+
+document.getElementById("terminalMenuBtn")?.addEventListener("click", () => { closeNavDrop(); openTerminal(); });
+document.getElementById("skillGraphMenuBtn")?.addEventListener("click", () => { closeNavDrop(); openSkillGraph(); });
+document.getElementById("courseworkMenuBtn")?.addEventListener("click", () => { closeNavDrop(); openCoursework(); });
+
+window.addEventListener("keydown", (e) => {
+  if (e.key === "`" && started && !cutscene.active && document.activeElement?.id !== "termInput") {
+    e.preventDefault();
+    if (ui.isModalOpen() && ui.activeModalId === "terminal") ui.closeModal();
+    else openTerminal();
+  }
+});

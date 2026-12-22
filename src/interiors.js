@@ -3,7 +3,7 @@
 // bookshelves, potted plants, sunlit window shafts, tapestries, and 10 unique cat breeds.
 
 import { PROJECTS, SKILL_CATEGORIES } from "./data.js?v=2";
-import { PALETTE, drawPlayer } from "./sprites.js";
+import { PALETTE, drawPlayer, drawPlayerArrow } from "./sprites.js?v=2";
 
 export const INT_TILE = 16;
 
@@ -634,7 +634,10 @@ export class InteriorRoom {
 
     drawables.push({
       y: player.y + 2,
-      draw: () => drawPlayer(ctx, player.x, player.y, player.dir, player.frame, tick),
+      draw: () => {
+        drawPlayer(ctx, player.x, player.y, player.dir, player.frame, tick);
+        drawPlayerArrow(ctx, player.x, player.y, tick);
+      },
     });
 
     drawables.sort((a, b) => a.y - b.y);
@@ -647,6 +650,29 @@ export class InteriorRoom {
     }
 
     if (!reducedMotion) {
+      // Slanting warm HD-2D window light shafts pouring diagonally across the floor
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 240, 188, 0.09)";
+      [78, width - 102].forEach((wx) => {
+        ctx.beginPath();
+        ctx.moveTo(wx, 44);
+        ctx.lineTo(wx + 24, 44);
+        ctx.lineTo(wx + 48, 126);
+        ctx.lineTo(wx + 12, 126);
+        ctx.closePath();
+        ctx.fill();
+      });
+      // Dancing warm fireplace glow illuminating center rug & cats
+      const fg = 0.09 + Math.sin(tick * 7.2) * 0.035;
+      const fx = Math.round(width / 2);
+      const grad = ctx.createRadialGradient(fx, 56, 4, fx, 78, 86);
+      grad.addColorStop(0, `rgba(255, 182, 92, ${(fg * 2.1).toFixed(2)})`);
+      grad.addColorStop(0.55, `rgba(255, 138, 62, ${fg.toFixed(2)})`);
+      grad.addColorStop(1, "rgba(255, 138, 62, 0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(fx - 90, 20, 180, 150);
+      ctx.restore();
+
       for (const e of embers) {
         const ey = ((e.y - tick * e.speed + height) % (height - 40)) + 28;
         const ex = e.x + Math.sin(tick * 1.4 + e.phase) * 5;

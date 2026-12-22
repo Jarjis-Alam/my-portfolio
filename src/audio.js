@@ -1,11 +1,18 @@
-// Optional retro Web Audio synthesizer — 3-state mode: OFF / SFX / SFX + MUSIC
-// Disabled by default until user activates.
+// Optional retro Web Audio synthesizer + looping 8-bit background track
+// 3-state mode: OFF / SFX ONLY / SFX + BGM
+
+const BGM_URL = "./assets/bgm-night-shade.m4a";
+const BGM_VOLUME = 0.05; // Very subtle low background level so SFX & ambience stay crisp
 
 class RetroAudio {
   constructor() {
     this.ctx = null;
-    this.mode = 0; // 0 = OFF, 1 = SFX only, 2 = SFX + MUSIC
+    this.mode = 2; // 0 = OFF, 1 = SFX only, 2 = SFX + BGM (loops Night Shade at low volume)
+    this.bgmVol = BGM_VOLUME;
+    this.sfxVol = 1;
+    this.ambienceVol = 1;
     this.bgmTimer = null;
+    this.bgmAudio = null;
     this.rainNode = null;
     this.rainGain = null;
     this.stepIdx = 0;
@@ -17,6 +24,54 @@ class RetroAudio {
       392.0, 293.66, 329.63, 261.63,
     ];
     this.bass = [130.81, 130.81, 146.83, 146.83, 123.47, 123.47, 110.0, 130.81];
+
+    // Pause BGM politely when the tab is hidden; resume when visible
+    document.addEventListener("visibilitychange", () => {
+      if (!this.bgmAudio) return;
+      if (document.hidden) {
+        this.bgmAudio.pause();
+      } else if (this.musicEnabled) {
+        this.bgmAudio.play().catch(() => {});
+      }
+    });
+  }
+
+  ensureBgmAudio() {
+    if (!this.bgmAudio) {
+      const el = new Audio(BGM_URL);
+      el.loop = true;
+      el.preload = "auto";
+      el.volume = BGM_VOLUME;
+      this.bgmAudio = el;
+    }
+    return this.bgmAudio;
+  }
+
+  setBgmVolume(v) {
+    this.bgmVol = Math.max(0, Math.min(1, v));
+    if (this.bgmAudio) this.bgmAudio.volume = this.bgmVol;
+    if (this.bgmVol > 0 && this.mode === 0) this.mode = 2;
+    if (this.bgmVol > 0 && this.musicEnabled) this.unlockBgm();
+  }
+
+  setSfxVolume(v) {
+    this.sfxVol = Math.max(0, Math.min(1, v));
+  }
+
+  setAmbienceVolume(v) {
+    this.ambienceVol = Math.max(0, Math.min(1, v));
+    if (this.rainGain && this.ctx) {
+      this.rainGain.gain.setTargetAtTime(0.11 * this.ambienceVol, this.ctx.currentTime, 0.08);
+    }
+  }
+
+  unlockBgm() {
+    if (!this.musicEnabled || this.bgmVol <= 0) return;
+    const el = this.ensureBgmAudio();
+    if (el.paused && !document.hidden) {
+      el.volume = this.bgmVol;
+      el.play().catch(() => {});
+    }
   }
 
   get enabled() {
@@ -66,7 +121,7 @@ class RetroAudio {
   }
 
   tone(freq, dur = 0.08, type = "square", gainVal = 0.05, delay = 0) {
-    if (!this.enabled) return;
+    if (!this.enabled || this.sfxVol <= 0.001) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime + delay;
@@ -74,8 +129,9 @@ class RetroAudio {
     const g = ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
+    const scaledGain = Math.max(0.0001, gainVal * this.sfxVol);
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.exponentialRampToValueAtTime(gainVal, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(scaledGain, now + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     osc.connect(g);
     g.connect(ctx.destination);
@@ -242,23 +298,18 @@ class RetroAudio {
   startBgm() {
     this.stopBgm();
     if (!this.musicEnabled) return;
-    let i = 0;
-    this.bgmTimer = setInterval(() => {
-      if (!this.musicEnabled || document.hidden) return;
-      const m = this.melody[i % this.melody.length];
-      this.tone(m, 0.26, "triangle", 0.016);
-      if (i % 2 === 0) {
-        const b = this.bass[Math.floor(i / 2) % this.bass.length];
-        this.tone(b, 0.45, "sine", 0.018);
-      }
-      i++;
-    }, 340);
+    const el = this.ensureBgmAudio();
+    el.volume = BGM_VOLUME;
+    el.play().catch(() => {});
   }
 
   stopBgm() {
     if (this.bgmTimer) {
       clearInterval(this.bgmTimer);
       this.bgmTimer = null;
+    }
+    if (this.bgmAudio) {
+      this.bgmAudio.pause();
     }
   }
 }

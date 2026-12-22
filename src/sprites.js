@@ -56,7 +56,7 @@ function px(ctx, x, y, w, h, color) {
 // Draw the player character (Jarjis) on a 16x20 pixel footprint centered at (cx, bottomY)
 // Matches uploaded signature look: wavy black hair, mustache/beard, warm brown skin,
 // open teal/navy/cream plaid flannel with rolled sleeves over white tee, silver watch & dark jeans.
-export function drawPlayer(ctx, cx, bottomY, dir = "down", frame = 0, tick = 0) {
+export function drawPlayer(ctx, cx, bottomY, dir = "down", frame = 0, tick = 0, waving = false) {
   const x = Math.round(cx - 8);
   const y = Math.round(bottomY - 20);
   const isWalking = frame > 0;
@@ -152,11 +152,19 @@ export function drawPlayer(ctx, cx, bottomY, dir = "down", frame = 0, tick = 0) 
   px(ctx, x + 2, leftArmY + 2, 2, 1, plaidCream); // rolled cuff
   px(ctx, x + 2, leftArmY + 3, 2, 2, skin);
 
-  px(ctx, x + 12, rightArmY, 2, 2, plaidDark);
-  px(ctx, x + 12, rightArmY + 2, 2, 1, plaidCream); // rolled cuff
-  px(ctx, x + 12, rightArmY + 3, 2, 2, skin);
-  if (dir === "down" || dir === "right") {
-    px(ctx, x + 12, rightArmY + 3, 2, 1, watch);
+  if (waving && dir === "down") {
+    // Friendly raised waving right arm (screen-right) with crisp pixel sway
+    const waveShift = Math.sin(tick * 16) > 0 ? 1 : 0;
+    px(ctx, x + 12, ty - 2, 2, 3, plaidDark);
+    px(ctx, x + 12, ty - 3, 2, 1, plaidCream); // rolled cuff
+    px(ctx, x + 12 + waveShift, ty - 6, 2, 3, skin);
+  } else {
+    px(ctx, x + 12, rightArmY, 2, 2, plaidDark);
+    px(ctx, x + 12, rightArmY + 2, 2, 1, plaidCream); // rolled cuff
+    px(ctx, x + 12, rightArmY + 3, 2, 2, skin);
+    if (dir === "down" || dir === "right") {
+      px(ctx, x + 12, rightArmY + 3, 2, 1, watch);
+    }
   }
 
   // Head
@@ -216,6 +224,24 @@ export function drawPlayer(ctx, cx, bottomY, dir = "down", frame = 0, tick = 0) 
     px(ctx, x + 5, hy + 2, 3, 1, hairHi);
     px(ctx, x + 8, hy + 4, 2, 1, hairHi);
   }
+}
+
+// Crisp bobbing 16-bit golden downward pointer arrow above the player character
+// so visitors can instantly distinguish Jarjis from NPCs and the environment.
+export function drawPlayerArrow(ctx, cx, bottomY, tick = 0) {
+  const x = Math.round(cx);
+  const y = Math.round(bottomY - 26 + Math.sin(tick * 5.2) * 1.4);
+  // Dark outline diamond/triangle
+  px(ctx, x - 4, y - 4, 8, 2, PALETTE.outline);
+  px(ctx, x - 3, y - 2, 6, 1, PALETTE.outline);
+  px(ctx, x - 2, y - 1, 4, 1, PALETTE.outline);
+  px(ctx, x - 1, y, 2, 1, PALETTE.outline);
+  // Golden yellow fill
+  px(ctx, x - 3, y - 3, 6, 1, PALETTE.yellow);
+  px(ctx, x - 2, y - 2, 4, 1, PALETTE.yellow);
+  px(ctx, x - 1, y - 1, 2, 1, PALETTE.yellow);
+  // Tiny bright highlight pixel
+  px(ctx, x - 2, y - 3, 2, 1, "#FFF9D9");
 }
 
 // Handcrafted multi-tier oak / pine / fruit tree with textured bark & leaf clusters
