@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Munshi Jarjis Alam — THE PIXELVERSE</title>
+<meta name="description" content="Interactive 16-bit RPG portfolio of Munshi Jarjis Alam — Creative Developer & Designer building software engineering, AI, and visual design experiences.">
+<meta property="og:title" content="Munshi Jarjis Alam — THE PIXELVERSE">
+<meta property="og:description" content="Explore a playable 16-bit RPG portfolio showcasing MeshPay, Vortex, Nexora, Lumora, experience at Exions Tech, skills, and verified certificates.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="./assets/jarjis-portrait.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Munshi Jarjis Alam — THE PIXELVERSE">
+<meta name="twitter:description" content="Creative Developer & Designer — Interactive 16-bit RPG Portfolio.">
+<meta name="twitter:image" content="./assets/jarjis-portrait.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./styles.css?v=2">
+</head>
+<body>
+<div class="game-shell">
+  <!-- Main Explorable 16-bit Game Canvas -->
+  <canvas id="gameCanvas" tabindex="0" aria-label="Interactive 16-bit RPG portfolio world. Use WASD or arrow keys to move, or open the Menu button to jump to any portfolio section."></canvas>
+
+  <!-- Cinematic Boot-Up Intro Sequence + Graceful Static Pixel-Art Fallback -->
+  <section class="start-screen" id="startScreen" aria-label="Game boot introduction">
+    <video
+      id="introVideo"
+      class="intro-video"
+      src="./assets/boot-intro.mp4"
+      autoplay
+      playsinline
+      preload="auto"
+      aria-label="THE PIXELVERSE boot-up animation"
+    ></video>
+
+    <!-- Prominent interactive overlay shown after video ends (or on fallback / reduced-motion) -->
+    <div class="start-card" id="startCard" hidden>
+      <p class="start-tag">JARJIS.EXE</p>
+      <h1 class="start-title">JARJIS ALAM</h1>
+      <p class="start-subtitle">THE CREATIVE ADVENTURE</p>
+      <p class="start-desc">Designer. Developer. Explorer.</p>
+
+      <div class="start-sprite-wrap" aria-hidden="true">
+        <canvas id="introSpriteCanvas" width="32" height="32"></canvas>
+      </div>
+
+      <div class="start-actions">
+        <button type="button" class="rpg-btn" id="startBtn">START GAME</button>
+      </div>
+
+      <p class="start-hint">PRESS ENTER TO START</p>
+    </div>
+
+    <!-- Clean bottom prompt shown when video finishes (doesn't cover the gorgeous art!) -->
+    <button type="button" class="intro-enter-pill rpg-btn" id="introEnterPill" hidden>
+      PRESS ENTER / CLICK TO START
+    </button>
+
+    <!-- Compact always-available controls during video playback -->
+    <div class="intro-bar" id="introBar">
+      <button type="button" class="hud-btn" id="introMuteBtn" aria-pressed="false" aria-label="Toggle intro video audio">INTRO SFX: ON</button>
+      <button type="button" class="rpg-btn is-small" id="skipBtn">SKIP INTRO →</button>
+    </div>
+  </section>
+
+  <!-- Persistent Unobtrusive Game HUD -->
+  <div class="hud" id="hud">
+    <div class="hud-top">
+      <div class="hud-player pixel-box-dark">
+        <span class="hud-player-name">JARJIS ALAM</span>
+        <span class="hud-location" id="hudLocation">VILLAGE SQUARE</span>
+        <span class="hud-location" id="hudCoins" style="color:var(--yellow);">★ 0 / 8 · PTS 0000</span>
+      </div>
+
+      <div class="hud-controls">
+        <button type="button" class="hud-btn hud-exit-btn" id="exitInteriorBtn" hidden aria-label="Return to overworld">← WORLD</button>
+        <button type="button" class="hud-btn" id="timeBtn" aria-label="Cycle time of day">☀ DAY</button>
+        <button type="button" class="hud-btn" id="weatherBtn" aria-label="Cycle weather mood">CLEAR</button>
+        <button type="button" class="hud-btn" id="crtBtn" aria-pressed="false" aria-label="Toggle subtle retro CRT scanlines">CRT</button>
+        <button type="button" class="hud-btn" id="tourBtn" aria-label="Start guided tour">TOUR</button>
+        <button type="button" class="hud-btn" id="cmdBtn" aria-label="Open quick jump spellbook (Ctrl+K or /)">⌘K</button>
+        <a class="hud-btn" id="resumeHudBtn" href="./assets/Munshi_Jarjis_Alam_Resume.pdf" download="Munshi_Jarjis_Alam_Resume.pdf" style="text-decoration:none;color:var(--yellow);">↓ RESUME</a>
+        <button type="button" class="hud-btn" id="classicBtn" aria-label="Switch to scannable classic portfolio view">CLASSIC</button>
+        <button type="button" class="hud-btn" id="audioBtn" aria-pressed="false" aria-label="Cycle audio mode">AUDIO: OFF</button>
+        <div class="nav-wrap">
+          <button type="button" class="hud-btn" id="navMenuBtn" aria-expanded="false" aria-controls="navDropdown">MENU ▾</button>
+          <div class="nav-dropdown" id="navDropdown" role="menu" aria-label="Portfolio sections"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Collapsible Quest Tracker -->
+    <aside class="quest-panel pixel-box-dark" id="questPanel" aria-label="Exploration quest">
+      <button type="button" class="quest-head" id="questToggle" aria-expanded="true">
+        <span>QUEST: EXPLORE</span>
+        <span class="quest-progress" id="hudProgress">0 / 5</span>
+      </button>
+      <ul class="quest-list" id="questList"></ul>
+    </aside>
+
+    <!-- Interaction Hint -->
+    <button type="button" class="interact-prompt" id="interactPrompt" aria-live="polite">
+      <span id="interactText">[E] ENTER</span>
+    </button>
+
+    <div class="hud-bottom-hint pixel-box-dark" aria-hidden="true">
+      WASD: MOVE · SPACE: JUMP · F: BLAST · E: ACT · ⌘K
+    </div>
+
+    <!-- Crisp Corner Minimap (click building dots to warp) -->
+    <div class="minimap-wrap pixel-box-dark" id="minimapWrap" aria-label="World minimap">
+      <canvas id="minimapCanvas" width="88" height="62"></canvas>
+    </div>
+  </div>
+
+  <!-- Command Palette / Quick-Jump Spellbook -->
+  <div class="cmd-backdrop" id="cmdBackdrop" aria-hidden="true"></div>
+  <section class="cmd-modal pixel-box-dark" id="cmdModal" role="dialog" aria-modal="true" aria-label="Quick jump search" aria-hidden="true">
+    <div class="cmd-input-row">
+      <span class="cmd-prompt">&gt;</span>
+      <input type="text" id="cmdInput" placeholder="Jump to project, location, skill, or certificate..." autocomplete="off">
+      <button type="button" id="cmdClose" class="hud-btn">ESC</button>
+    </div>
+    <ul class="cmd-results" id="cmdResults" role="listbox"></ul>
+  </section>
+
+  <!-- Scannable Classic Recruiter Portfolio View -->
+  <section class="classic-view" id="classicView" aria-label="Classic scannable portfolio" hidden>
+    <div class="classic-inner" id="classicInner"></div>
+  </section>
+
+  <!-- Mobile / Tablet Touch Controls -->
+  <div class="touch-controls" aria-label="Touch movement controls">
+    <div class="dpad">
+      <button type="button" class="dpad-btn dpad-up" data-dir="arrowup" aria-label="Move up">▲</button>
+      <button type="button" class="dpad-btn dpad-left" data-dir="arrowleft" aria-label="Move left">◀</button>
+      <div class="dpad-center" aria-hidden="true"></div>
+      <button type="button" class="dpad-btn dpad-right" data-dir="arrowright" aria-label="Move right">▶</button>
+      <button type="button" class="dpad-btn dpad-down" data-dir="arrowdown" aria-label="Move down">▼</button>
+    </div>
+    <button type="button" class="touch-action-btn" id="touchInteract" disabled aria-label="Interact with nearby location">ENTER</button>
+  </div>
+
+  <!-- Optional subtle retro CRT scanline overlay (off by default) -->
+  <div class="crt-overlay" id="crtOverlay" aria-hidden="true"></div>
+
+  <!-- Crisp RPG floating location ribbon banner on entering/exiting rooms -->
+  <div class="location-banner pixel-box-dark" id="locationBanner" aria-live="polite">— VILLAGE SQUARE —</div>
+
+  <!-- Fullscreen crisp pixel-particle transition canvas (intro -> world) -->
+  <canvas id="transitionCanvas" class="transition-canvas" aria-hidden="true"></canvas>
+
+  <!-- Smooth transition curtain between overworld and interiors -->
+  <div class="scene-fade" id="sceneFade" aria-hidden="true"></div>
+
+  <!-- Achievement Toast Container -->
+  <div class="toast-root" id="toastRoot" aria-live="polite"></div>
+
+  <!-- RPG Location / Portfolio Modal -->
+  <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true"></div>
+  <section class="rpg-modal" id="rpgModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-hidden="true">
+    <header class="modal-header">
+      <div>
+        <span class="modal-code" id="modalCode">LOCATION 01</span>
+        <h2 class="modal-title" id="modalTitle">HOMETOWN</h2>
+      </div>
+      <button type="button" class="modal-close" id="modalClose" aria-label="Close and return to world">ESC ✕</button>
+    </header>
+    <div class="dialogue-strip">
+      <strong id="modalNpc">Village Keeper</strong>
+      <span id="modalGreeting">Welcome!</span>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </section>
+</div>
+
+<script type="module" src="./src/main.js?v=7"></script>
+</body>
+</html>

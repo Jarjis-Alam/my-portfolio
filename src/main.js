@@ -1,0 +1,1054 @@
+// Main game loop, input controller, camera, and start-screen live world
+
+import { CERTIFICATES, LOCATIONS, PROJECTS, SKILL_CATEGORIES } from "./data.js?v=2";
+import { audio } from "./audio.js?v=6";
+import { GameWorld, MAP_COLS, MAP_ROWS, TILE, WORLD_H, WORLD_W } from "./world.js";
+import { GameUI } from "./ui.js?v=4";
+import { drawPlayer } from "./sprites.js";
+import { createSpring } from "./motion.js";
+import { InteriorRoom, hasInterior } from "./interiors.js?v=3";
+import { Atmosphere, drawMinimap } from "./extras.js?v=7";
+import {
+  ClassicGameplay,
+  INITIAL_COINS,
+  PLAZA_CHEST,
+  loadSave,
+  writeSave,
+} from "./gameplay.js";
+import { findPath } from "./pathfinding.js";
+import { RetroArcade } from "./arcade.js";
+import { OverworldNPCs } from "./npcs.js";
+
+const SESSION_STARTED = "pixelverse_started_v1";
+
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+const introCanvas = document.getElementById("introSpriteCanvas");
+const introCtx = introCanvas ? introCanvas.getContext("2d") : null;
+
+const world = new GameWorld();
+const atmosphere = new Atmosphere();
+const gameplay = new ClassicGameplay();
+const arcade = new RetroArcade();
+const npcs = new OverworldNPCs();
+let nearbyNpc = null;
+const minimapCanvas = document.getElementById("minimapCanvas");
+const timeBtn = document.getElementById("timeBtn");
+const crtBtn = document.getElementById("crtBtn");
+const crtOverlay = document.getElementById("crtOverlay");
+if (crtBtn && crtOverlay) {
+  crtBtn.addEventListener("click", () => {
+    const on = crtOverlay.classList.toggle("is-on");
+    crtBtn.setAttribute("aria-pressed", String(on));
+    crtBtn.style.color = on ? "var(--yellow)" : "";
+    audio.playSelect();
+  });
+}
+
+const weatherBtn = document.getElementById("weatherBtn");
+let tourTimer = null;
+let nearFountain = false;
+let nearPond = false;
+let nearChest = false;
+let coinTossed = false;
+let fpClock = 0;
+let edgeWarnCooldown = 0;
+let atForestEdge = false;
+let atNorthDanger = false;
+
+// Restore saved RPG progress from localStorage if available
+const initialSave = loadSave();
+if (initialSave) {
+  gameplay.restore(initialSave);
+  if (typeof initialSave.timeIdx === "number") atmosphere.timeIdx = initialSave.timeIdx;
+  if (typeof initialSave.weatherIdx === "number") atmosphere.weatherIdx = initialSave.weatherIdx;
+}
+
+function persistState() {
+  writeSave(gameplay.serialize(visited, atmosphere));
+}
+
+// Quest objectives always start incomplete (0 / 5) on each fresh load
+// and unlock strictly when their corresponding location is discovered.
+const visited = new Set(Array.isArray(initialSave?.visited) ? initialSave.visited : []);
+let questCompleteShown = visited.size === LOCATIONS.length;
+let lastPromptId = null;
+let dustClock = 0;
+
+let started = false;
+try {
+  started = sessionStorage.getItem(SESSION_STARTED) === "1";
+} catch {
+  started = false;
+}
+
+const player = {
+  x: 20 * TILE,
+  y: 14.8 * TILE,
+  dir: "down",
+  frame: 0,
+  walkClock: 0,
+  speed: 82, // logical pixels per second
+};
+
+const keys = new Set();
+let moveTarget = null; // { path: [{x,y}, ...], openLoc, action, stuckTime, lastX, lastY }
+let hoveredLocId = null;
+let nearbyLoc = null;
+
+function setWalkDestination(tx, ty, { openLoc = null, action = null } = {}) {
+  const map = activeInterior || world;
+  const path = findPath(map, player.x, player.y, tx, ty, TILE);
+  if (path.length === 0) {
+    moveTarget = { path: [{ x: tx, y: ty }], openLoc, action, stuckTime: 0, lastX: player.x, lastY: player.y };
+  } else {
+    moveTarget = { path, openLoc, action, stuckTime: 0, lastX: player.x, lastY: player.y };
+  }
+}
+
+// Active interior state (null when in the approved overworld)
+let activeInterior = null;
+let savedOverworldPos = null;
+let nearbyInterior = null;
+let hoveredInteriorId = null;
+
+function enterInteriorRoom(loc) {
+  savedOverworldPos = { x: player.x, y: player.y, dir: player.dir };
+  ui.runSceneFade(() => {
+    activeInterior = new InteriorRoom(loc.id);
+    player.x = activeInterior.spawnX;
+    player.y = activeInterior.spawnY;
+    player.dir = "up";
+    player.frame = 0;
+    moveTarget = null;
+    keys.clear();
+    hoveredLocId = null;
+    nearbyLoc = null;
+    nearbyInterior = null;
+    hoveredInteriorId = null;
+    camInitialized = false;
+    ui.setInteriorMode(loc.name);
+    resize();
+  });
+}
+
+function exitInteriorRoom() {
+  if (!activeInterior) return;
+  audio.playClose();
+  ui.runSceneFade(() => {
+    activeInterior = null;
+    if (savedOverworldPos) {
+      player.x = savedOverworldPos.x;
+      player.y = savedOverworldPos.y;
+      player.dir = "down";
+    }
+    player.frame = 0;
+    moveTarget = null;
+    keys.clear();
+    nearbyInterior = null;
+    hoveredInteriorId = null;
+    lastPromptId = null;
+    camInitialized = false;
+    ui.setInteriorMode(null);
+    ui.setCustomPrompt(null, null);
+    resize();
+  });
+}
+
+function interactInterior(target) {
+  if (!activeInterior || !target) return;
+  if (target.type === "exit") {
+    exitInteriorRoom();
+  } else if (target.type === "station") {
+    const s = target.station;
+    activeInterior.inspected.add(s.id);
+    if (s.action === "project") {
+      const proj = activeInterior.getProjectForStation(s);
+      if (proj) {
+        audio.playConfirm();
+        ui.openProjectModal(proj);
+      }
+    } else if (s.action === "location") {
+      const loc = LOCATIONS.find((l) => l.id === s.locId);
+      if (loc) {
+        audio.playConfirm();
+        ui.openStationModal(s, loc);
+      }
+    }
+  }
+}
+
+function enterLocation(loc) {
+  if (!loc) return;
+  moveTarget = null;
+  keys.clear();
+  if (visited.size < LOCATIONS.length && !visited.has(loc.id)) {
+    visited.add(loc.id);
+    persistState();
+    if (!activeInterior) world.spawnDiscoveryBurst(player.x, player.y - 10, loc.color);
+    audio.playDiscover();
+    ui.renderQuestChecklist(visited);
+    ui.showAchievement(loc.achievement);
+    if (visited.size === LOCATIONS.length && !questCompleteShown) {
+      questCompleteShown = true;
+      setTimeout(() => {
+        audio.playQuestComplete();
+        ui.showAchievement({
+          title: "World Explorer!",
+          desc: "All 5 locations in THE PIXELVERSE discovered.",
+        });
+      }, 900);
+    }
+  } else {
+    audio.playConfirm();
+  }
+
+  // Enter dedicated playable pixel-art interior if built for this location
+  if (hasInterior(loc.id)) {
+    enterInteriorRoom(loc);
+  } else {
+    ui.openModal(loc);
+  }
+}
+
+const ui = new GameUI({
+  onEnterLocation: enterLocation,
+  onExitInterior: exitInteriorRoom,
+  onReplayIntro: () => {
+    started = false;
+    moveTarget = null;
+    keys.clear();
+    ui.playIntroSequence();
+  },
+  onResetGame: () => {
+    visited.clear();
+    questCompleteShown = false;
+    coinTossed = false;
+    gameplay.reset();
+    atmosphere.timeIdx = 0;
+    atmosphere.weatherIdx = 0;
+    if (timeBtn) { timeBtn.textContent = atmosphere.timeMode.label; timeBtn.dataset.time = "day"; }
+    if (weatherBtn) weatherBtn.textContent = atmosphere.weatherMode;
+    ui.renderQuestChecklist(visited);
+    ui.updateCoins(0, INITIAL_COINS.length);
+    player.x = 20 * TILE;
+    player.y = 14.8 * TILE;
+    player.dir = "down";
+    audio.playClose();
+    ui.showAchievement({ title: "New Game", desc: "Exploration progress and collectibles reset." });
+  },
+  onCloseModal: () => {
+    canvas.focus?.();
+  },
+  onStartGame: () => {
+    started = true;
+    try {
+      sessionStorage.setItem(SESSION_STARTED, "1");
+    } catch {
+      // Ignore storage restrictions
+    }
+    ui.renderQuestChecklist(visited);
+    ui.updateCoins(gameplay.coinsCollected.size, INITIAL_COINS.length);
+  },
+});
+
+if (started) {
+  ui.stopIntroVideo();
+  ui.hideStartScreen();
+  ui.renderQuestChecklist(visited);
+  ui.updateCoins(gameplay.coinsCollected.size, INITIAL_COINS.length);
+} else if (reducedMotion) {
+  ui.showStartCard(true);
+}
+if (timeBtn) {
+  timeBtn.textContent = atmosphere.timeMode.label;
+  timeBtn.dataset.time = atmosphere.timeMode.id;
+}
+if (weatherBtn) {
+  weatherBtn.textContent = atmosphere.weatherMode;
+}
+
+// Crisp viewport scaling: pick an integer-friendly zoom that frames the village cleanly
+const view = { w: 640, h: 448, scale: 2, camX: 0, camY: 0 };
+const camSpringX = createSpring(0, "soft");
+const camSpringY = createSpring(0, "soft");
+let camInitialized = false;
+
+function resize() {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const cw = Math.max(320, Math.floor(rect.width));
+  const ch = Math.max(240, Math.floor(rect.height));
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  canvas.width = Math.floor(cw * dpr);
+  canvas.height = Math.floor(ch * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+
+  view.w = cw;
+  view.h = ch;
+
+  if (activeInterior) {
+    view.scale = Math.max(2, Math.min(Math.min(cw / 340, ch / 250), 3.6));
+  } else {
+    // Cover viewport edge-to-edge so there are zero blue bars on either side
+    const coverScale = Math.max(cw / WORLD_W, ch / WORLD_H);
+    view.scale = Math.max(coverScale, cw >= 700 ? 1.8 : 2);
+  }
+}
+window.addEventListener("resize", resize);
+resize();
+
+// Convert screen pointer coordinates into world pixel coordinates
+function screenToWorld(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const sx = clientX - rect.left;
+  const sy = clientY - rect.top;
+  return {
+    x: sx / view.scale + view.camX,
+    y: sy / view.scale + view.camY,
+  };
+}
+
+if (timeBtn) {
+  timeBtn.dataset.time = atmosphere.timeMode.id;
+  timeBtn.addEventListener("click", () => {
+    const mode = atmosphere.cycleTime();
+    timeBtn.textContent = mode.label;
+    timeBtn.dataset.time = mode.id;
+    audio.playSelect();
+  });
+}
+
+if (weatherBtn) {
+  weatherBtn.addEventListener("click", () => {
+    const mode = atmosphere.cycleWeather();
+    weatherBtn.textContent = mode;
+    if (mode === "RAIN") {
+      audio.startRain();
+      audio.playThunder(true);
+    } else {
+      audio.stopRain();
+    }
+    audio.playSelect();
+  });
+}
+
+// Command Palette / Quick-Jump Spellbook (Ctrl+K / Cmd+K / /)
+const cmdModal = document.getElementById("cmdModal");
+const cmdBackdrop = document.getElementById("cmdBackdrop");
+const cmdInput = document.getElementById("cmdInput");
+const cmdResults = document.getElementById("cmdResults");
+const cmdBtn = document.getElementById("cmdBtn");
+const cmdClose = document.getElementById("cmdClose");
+
+const cmdEntries = [
+  ...LOCATIONS.map((l) => ({
+    label: `${l.name} (${l.section})`,
+    kind: "LOCATION",
+    run: () => enterLocation(l),
+  })),
+  ...PROJECTS.map((p) => ({
+    label: `${p.title} — ${p.type}`,
+    kind: "PROJECT",
+    run: () => {
+      audio.playConfirm();
+      ui.openProjectModal(p);
+    },
+  })),
+  ...CERTIFICATES.map((c) => ({
+    label: `${c.title} (${c.date})`,
+    kind: "CERT",
+    run: () => enterLocation(LOCATIONS.find((l) => l.id === "guild")),
+  })),
+  ...SKILL_CATEGORIES.map((s) => ({
+    label: `${s.category}: ${s.items.join(", ")}`,
+    kind: "SKILL",
+    run: () => ui.openModal(LOCATIONS.find((l) => l.id === "inventory")),
+  })),
+];
+
+function renderCmd(q = "") {
+  const term = q.trim().toLowerCase();
+  const hits = cmdEntries.filter((e) => !term || e.label.toLowerCase().includes(term) || e.kind.toLowerCase().includes(term));
+  cmdResults.innerHTML = hits
+    .slice(0, 10)
+    .map((h, i) => `<li><button type="button" class="cmd-item" data-cmd-i="${i}">${h.label}<span>${h.kind}</span></button></li>`)
+    .join("");
+  cmdResults.querySelectorAll("[data-cmd-i]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const item = hits[Number(btn.dataset.cmdI)];
+      closeCmd();
+      item?.run();
+    });
+  });
+}
+
+function openCmd() {
+  if (!cmdModal) return;
+  cmdModal.classList.add("is-open");
+  cmdBackdrop.classList.add("is-open");
+  cmdModal.setAttribute("aria-hidden", "false");
+  cmdBackdrop.setAttribute("aria-hidden", "false");
+  cmdInput.value = "";
+  renderCmd("");
+  cmdInput.focus();
+  audio.playSelect();
+}
+
+function closeCmd() {
+  if (!cmdModal) return;
+  cmdModal.classList.remove("is-open");
+  cmdBackdrop.classList.remove("is-open");
+  cmdModal.setAttribute("aria-hidden", "true");
+  cmdBackdrop.setAttribute("aria-hidden", "true");
+}
+
+cmdBtn?.addEventListener("click", openCmd);
+cmdClose?.addEventListener("click", closeCmd);
+cmdBackdrop?.addEventListener("click", closeCmd);
+cmdInput?.addEventListener("input", () => renderCmd(cmdInput.value));
+
+// Classic Recruiter Mode toggle
+const classicBtn = document.getElementById("classicBtn");
+const classicView = document.getElementById("classicView");
+const classicInner = document.getElementById("classicInner");
+function openClassic() {
+  ui.renderClassicView(classicInner);
+  classicView.hidden = false;
+  if (history.replaceState) history.replaceState(null, "", "#classic");
+  document.getElementById("printResumeBtn")?.addEventListener("click", () => window.print());
+  document.getElementById("exitClassicBtn")?.addEventListener("click", () => {
+    classicView.hidden = true;
+    if (history.replaceState) history.replaceState(null, "", window.location.pathname);
+    audio.playClose();
+  });
+  audio.playSelect();
+}
+classicBtn?.addEventListener("click", openClassic);
+
+// Direct URL hash deep-linking (#about, #projects, #experience, #skills, #contact, #classic, #meshpay, etc.)
+function handleInitialHash() {
+  const hash = (window.location.hash || "").replace(/^#/, "").toLowerCase();
+  if (!hash) return;
+  started = true;
+  ui.stopIntroVideo();
+  ui.hideStartScreen();
+  ui.renderQuestChecklist(visited);
+  ui.updateCoins(gameplay.coinsCollected.size, INITIAL_COINS.length, arcade.score);
+  if (hash === "classic") {
+    openClassic();
+    return;
+  }
+  const proj = PROJECTS.find((p) => p.id === hash);
+  if (proj) {
+    ui.openProjectModal(proj);
+    return;
+  }
+  const loc = LOCATIONS.find((l) => l.id === hash || l.section.toLowerCase() === hash);
+  if (loc) {
+    ui.openModal(loc);
+  }
+}
+handleInitialHash();
+
+// Guided Tour auto-explore
+const tourBtn = document.getElementById("tourBtn");
+tourBtn?.addEventListener("click", () => {
+  if (tourTimer) {
+    clearInterval(tourTimer);
+    tourTimer = null;
+    tourBtn.textContent = "TOUR";
+    return;
+  }
+  let idx = 0;
+  tourBtn.textContent = "STOP";
+  const stepTour = () => {
+    if (idx >= LOCATIONS.length) {
+      clearInterval(tourTimer);
+      tourTimer = null;
+      tourBtn.textContent = "TOUR";
+      return;
+    }
+    const loc = LOCATIONS[idx++];
+    audio.playWarp();
+    ui.openModal(loc);
+  };
+  stepTour();
+  tourTimer = setInterval(stepTour, 4200);
+});
+
+// Clickable minimap warp to any building
+minimapCanvas?.addEventListener("click", (e) => {
+  if (!started) return;
+  const r = minimapCanvas.getBoundingClientRect();
+  const tx = ((e.clientX - r.left) / r.width) * MAP_COLS;
+  const ty = ((e.clientY - r.top) / r.height) * MAP_ROWS;
+  const hit = LOCATIONS.find(
+    (l) => tx >= l.x - 1 && tx <= l.x + l.w + 1 && ty >= l.y - 1 && ty <= l.y + l.h + 1
+  );
+  if (hit) {
+    audio.playWarp();
+    enterLocation(hit);
+  }
+});
+
+// Keyboard controls
+window.addEventListener("keydown", (e) => {
+  const k = e.key.toLowerCase();
+
+  if (started && ((e.metaKey || e.ctrlKey) && k === "k")) {
+    e.preventDefault();
+    if (cmdModal?.classList.contains("is-open")) closeCmd();
+    else openCmd();
+    return;
+  }
+
+  if (cmdModal?.classList.contains("is-open")) {
+    if (k === "escape") closeCmd();
+    return;
+  }
+
+  if (!started) {
+    if (k === "enter" || k === " ") {
+      e.preventDefault();
+      audio.playConfirm();
+      ui.stopIntroVideo();
+      ui.hideStartScreen();
+      started = true;
+      try {
+        sessionStorage.setItem(SESSION_STARTED, "1");
+      } catch {
+        // Ignore
+      }
+      ui.renderQuestChecklist(visited);
+      ui.updateCoins(gameplay.coinsCollected.size, INITIAL_COINS.length);
+    }
+    return;
+  }
+
+  // Konami code Easter Egg check
+  if (started && gameplay.pushKonamiKey(k)) {
+    audio.playQuestComplete();
+    gameplay.spawnWarpRing(player.x, player.y - 10, "#F5D16B");
+    ui.showAchievement({
+      title: "Secret Code!",
+      desc: "Konami mode unlocked — Golden Crown & Rainbow Trail!",
+    });
+    persistState();
+  }
+
+  // Player emotes (1-4)
+  if (started && !ui.isModalOpen()) {
+    const emotes = { "1": "♥", "2": "!", "3": "♪", "4": "★" };
+    if (emotes[k]) {
+      gameplay.triggerEmote(emotes[k]);
+      audio.playSelect();
+      return;
+    }
+  }
+
+  if (k === "escape") {
+    if (ui.isModalOpen()) {
+      ui.closeModal();
+    } else if (activeInterior) {
+      exitInteriorRoom();
+    }
+    return;
+  }
+
+  if (ui.isModalOpen()) return;
+
+  if (["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"].includes(k)) {
+    e.preventDefault();
+    keys.add(k);
+    moveTarget = null;
+  } else if (k === " ") {
+    e.preventDefault();
+    if (arcade.jump()) audio.playJump();
+  } else if (k === "f") {
+    e.preventDefault();
+    if (arcade.fire(player)) audio.playLaser();
+  } else if (k === "e" || k === "enter") {
+    if (activeInterior && nearbyInterior) {
+      e.preventDefault();
+      interactInterior(nearbyInterior);
+    } else if (!activeInterior && gameplay.fishState !== "idle") {
+      e.preventDefault();
+      const caught = gameplay.reelFish();
+      if (caught) {
+        audio.playDiscover();
+        gameplay.spawnWarpRing(player.x, player.y - 10, "#69B7D8");
+        ui.showAchievement({ title: `Caught: ${caught}!`, desc: `Total unique catches: ${gameplay.catches.length}` });
+        persistState();
+      } else {
+        audio.playClose();
+      }
+    } else if (!activeInterior && nearbyLoc) {
+      e.preventDefault();
+      enterLocation(nearbyLoc);
+    } else if (!activeInterior && nearChest) {
+      e.preventDefault();
+      openPlazaChest();
+    } else if (!activeInterior && nearPond) {
+      e.preventDefault();
+      gameplay.startFishing(player.x);
+      audio.playCoin();
+    } else if (!activeInterior && nearbyNpc) {
+      e.preventDefault();
+      audio.playSelect();
+      if (nearbyNpc.kind === "cat" || nearbyNpc.kind === "dog" || nearbyNpc.kind === "bird") {
+        gameplay.triggerEmote("♥");
+      }
+      ui.showAchievement({ title: nearbyNpc.name, desc: nearbyNpc.line });
+    } else if (!activeInterior && nearFountain) {
+      e.preventDefault();
+      tossFountainCoin();
+    }
+  }
+});
+
+window.addEventListener("keyup", (e) => {
+  keys.delete(e.key.toLowerCase());
+});
+
+window.addEventListener("blur", () => keys.clear());
+
+// Mouse hover & click on buildings, interior stations, or ground
+canvas.addEventListener("pointermove", (e) => {
+  if (!started || ui.isModalOpen()) return;
+  const pt = screenToWorld(e.clientX, e.clientY);
+  if (activeInterior) {
+    const hit = activeInterior.findAtPoint(pt.x, pt.y);
+    hoveredInteriorId = hit ? (hit.type === "exit" ? "exit" : hit.station.id) : null;
+    canvas.style.cursor = hit ? "pointer" : "default";
+    return;
+  }
+  const loc = world.findLocationAtWorldPoint(pt.x, pt.y);
+  hoveredLocId = loc ? loc.id : null;
+  canvas.style.cursor = loc ? "pointer" : "default";
+});
+
+canvas.addEventListener("pointerdown", (e) => {
+  if (!started || ui.isModalOpen()) return;
+  const pt = screenToWorld(e.clientX, e.clientY);
+  if (activeInterior) {
+    const hit = activeInterior.findAtPoint(pt.x, pt.y);
+    if (hit) {
+      const d = Math.hypot(player.x - hit.x, player.y - hit.y);
+      if (d <= 44) {
+        interactInterior(hit);
+      } else {
+        setWalkDestination(hit.x, hit.y, { action: () => interactInterior(hit) });
+      }
+    } else {
+      setWalkDestination(pt.x, pt.y);
+    }
+    return;
+  }
+  const loc = world.findLocationAtWorldPoint(pt.x, pt.y);
+  if (loc) {
+    const dist = Math.hypot(player.x / TILE - loc.doorX, player.y / TILE - loc.doorY);
+    if (dist <= 4.2) {
+      enterLocation(loc);
+    } else {
+      setWalkDestination(loc.doorX * TILE, loc.doorY * TILE, { openLoc: loc });
+    }
+  } else {
+    setWalkDestination(pt.x, pt.y);
+  }
+});
+
+// Touch / mobile D-pad controls
+const dpadButtons = document.querySelectorAll("[data-dir]");
+dpadButtons.forEach((btn) => {
+  const dirKey = btn.dataset.dir;
+  const startPress = (e) => {
+    e.preventDefault();
+    keys.add(dirKey);
+    moveTarget = null;
+    btn.classList.add("is-pressed");
+  };
+  const endPress = () => {
+    keys.delete(dirKey);
+    btn.classList.remove("is-pressed");
+  };
+  btn.addEventListener("pointerdown", startPress);
+  btn.addEventListener("pointerup", endPress);
+  btn.addEventListener("pointercancel", endPress);
+  btn.addEventListener("pointerleave", endPress);
+});
+
+function openPlazaChest() {
+  if (!gameplay.chestOpened) {
+    gameplay.chestOpened = true;
+    audio.playQuestComplete();
+    gameplay.spawnWarpRing(PLAZA_CHEST.x + 8, PLAZA_CHEST.y + 6, "#F5D16B");
+    persistState();
+  } else {
+    audio.playSelect();
+  }
+  ui.showAchievement({ title: PLAZA_CHEST.title, desc: PLAZA_CHEST.desc });
+}
+
+function tossFountainCoin() {
+  audio.playCoin();
+  world.spawnDiscoveryBurst(world.fountain.x * TILE + 24, world.fountain.y * TILE + 12, "#69B7D8");
+  if (!coinTossed) {
+    coinTossed = true;
+    ui.showAchievement({
+      title: "Make a Wish",
+      desc: "Tossed a coin into the village fountain.",
+    });
+  }
+}
+
+const touchInteract = document.getElementById("touchInteract");
+if (touchInteract) {
+  touchInteract.addEventListener("click", () => {
+    if (activeInterior && nearbyInterior) interactInterior(nearbyInterior);
+    else if (!activeInterior && nearbyLoc) enterLocation(nearbyLoc);
+    else if (!activeInterior && nearFountain) tossFountainCoin();
+  });
+}
+
+function updatePlayer(dt) {
+  let vx = 0;
+  let vy = 0;
+
+  if (keys.has("w") || keys.has("arrowup")) vy -= 1;
+  if (keys.has("s") || keys.has("arrowdown")) vy += 1;
+  if (keys.has("a") || keys.has("arrowleft")) vx -= 1;
+  if (keys.has("d") || keys.has("arrowright")) vx += 1;
+
+  if (vx === 0 && vy === 0 && moveTarget && moveTarget.path && moveTarget.path.length > 0) {
+    const wp = moveTarget.path[0];
+    const dx = wp.x - player.x;
+    const dy = wp.y - player.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 5) {
+      moveTarget.path.shift();
+      if (moveTarget.path.length === 0) {
+        const targetLoc = moveTarget.openLoc;
+        const targetAction = moveTarget.action;
+        moveTarget = null;
+        if (targetAction) targetAction();
+        else if (targetLoc) enterLocation(targetLoc);
+      }
+    } else {
+      vx = dx / d;
+      vy = dy / d;
+    }
+
+    // Stuck failsafe: if player made almost zero progress for 0.35s, cancel cleanly
+    if (moveTarget) {
+      const moved = Math.hypot(player.x - moveTarget.lastX, player.y - moveTarget.lastY);
+      if (moved < 0.25) {
+        moveTarget.stuckTime += dt;
+        if (moveTarget.stuckTime > 0.35) {
+          moveTarget = null;
+          vx = 0;
+          vy = 0;
+        }
+      } else {
+        moveTarget.stuckTime = 0;
+        moveTarget.lastX = player.x;
+        moveTarget.lastY = player.y;
+      }
+    }
+  }
+
+  const moving = vx !== 0 || vy !== 0;
+  const map = activeInterior || world;
+  if (moving) {
+    const sprinting = keys.has("shift");
+    const moveSpeed = sprinting ? player.speed * 1.58 : player.speed;
+    const len = Math.hypot(vx, vy) || 1;
+    const stepX = (vx / len) * moveSpeed * dt;
+    const stepY = (vy / len) * moveSpeed * dt;
+
+    if (Math.abs(vx) > Math.abs(vy)) {
+      player.dir = vx < 0 ? "left" : "right";
+    } else {
+      player.dir = vy < 0 ? "up" : "down";
+    }
+
+    const nx = player.x + stepX;
+    if (!map.isBlocked(nx, player.y)) player.x = nx;
+    const ny = player.y + stepY;
+    if (!map.isBlocked(player.x, ny)) player.y = ny;
+
+    // Warn when trying to escape past the village border or into the open northern gap above the pond
+    if (!activeInterior) {
+      const edgePadX = 4.65 * TILE;
+      const edgePadTop = 2.55 * TILE;
+      const edgePadBot = 2.55 * TILE;
+      const nearOpenNorth = player.x >= 15.8 * TILE && player.x <= 24.2 * TILE && player.y <= 3.4 * TILE;
+      const pushingOut =
+        (nx < edgePadX && stepX < 0) ||
+        (nx > WORLD_W - edgePadX && stepX > 0) ||
+        (ny < edgePadTop && stepY < 0) ||
+        (ny > WORLD_H - edgePadBot && stepY > 0);
+      atNorthDanger = nearOpenNorth;
+      atForestEdge = pushingOut && !nearOpenNorth;
+      if ((pushingOut || nearOpenNorth) && edgeWarnCooldown <= 0) {
+        edgeWarnCooldown = 3.8;
+        audio.playBonk();
+        gameplay.triggerEmote("!");
+        ui.showAchievement(
+          nearOpenNorth
+            ? {
+                title: "⚠ DANGER AHEAD!",
+                desc: "Uncharted wilds beyond the north pond — turn back to the village!",
+              }
+            : {
+                title: "Turn back, explorer!",
+                desc: "A dense forest lies beyond THE PIXELVERSE — stay in the village.",
+              }
+        );
+      }
+    } else {
+      atForestEdge = false;
+      atNorthDanger = false;
+    }
+
+    player.walkClock += dt * (sprinting ? 14 : 9);
+    player.frame = Math.floor(player.walkClock) % 4;
+    dustClock += dt;
+    fpClock += dt;
+    if (!reducedMotion && dustClock > (sprinting ? 0.08 : 0.16)) {
+      dustClock = 0;
+      map.spawnStepDust(player.x, player.y);
+      gameplay.addRainbowSpark(player.x, player.y);
+    }
+    if (!activeInterior && fpClock > 0.24) {
+      fpClock = 0;
+      atmosphere.addFootprint(player.x, player.y);
+    }
+    audio.playStep();
+  } else {
+    player.frame = 0;
+    player.walkClock = 0;
+    dustClock = 0;
+  }
+
+  if (activeInterior) {
+    nearbyInterior = activeInterior.findNearbyInteractive(player.x, player.y);
+    const id = nearbyInterior ? (nearbyInterior.type === "exit" ? "exit" : nearbyInterior.station.id) : null;
+    if (id && id !== lastPromptId) audio.playPrompt();
+    lastPromptId = id;
+    ui.setCustomPrompt(
+      nearbyInterior ? `[E] ${nearbyInterior.label}` : null,
+      nearbyInterior ? () => interactInterior(nearbyInterior) : null
+    );
+    if (touchInteract) {
+      touchInteract.disabled = !nearbyInterior;
+      touchInteract.classList.toggle("is-ready", Boolean(nearbyInterior));
+    }
+    return;
+  }
+
+  nearbyLoc = world.findNearbyLocation(player.x, player.y);
+  nearbyNpc = !nearbyLoc ? npcs.findNearby(player.x, player.y) : null;
+  const fDist = Math.hypot(player.x - (world.fountain.x * TILE + 24), player.y - (world.fountain.y * TILE + 16));
+  nearFountain = !nearbyLoc && !nearbyNpc && fDist <= 34;
+  nearChest = !nearbyLoc && gameplay.isNearChest(player.x, player.y);
+  nearPond = !nearbyLoc && gameplay.isNearPond(player.x, player.y);
+
+  const newPromptId = nearbyLoc
+    ? nearbyLoc.id
+    : gameplay.fishState !== "idle"
+      ? "fishing"
+      : nearChest
+        ? "chest"
+        : nearPond
+          ? "pond"
+          : nearFountain
+            ? "fountain"
+            : null;
+  if (newPromptId && newPromptId !== lastPromptId) {
+    audio.playPrompt();
+  }
+  lastPromptId = newPromptId;
+  if (nearbyNpc && gameplay.fishState === "idle") {
+    const isPet = nearbyNpc.kind === "cat" || nearbyNpc.kind === "dog" || nearbyNpc.kind === "bird";
+    ui.setCustomPrompt(`${isPet ? "[E] PET" : "[E] TALK"}: ${nearbyNpc.name.split(" · ")[0].toUpperCase()}`, () => {
+      audio.playSelect();
+      if (isPet) gameplay.triggerEmote("♥");
+      ui.showAchievement({ title: nearbyNpc.name, desc: nearbyNpc.line });
+    });
+  } else if (gameplay.fishState === "bite") {
+    ui.setCustomPrompt("[E] REEL IN!", () => {
+      const caught = gameplay.reelFish();
+      if (caught) {
+        audio.playDiscover();
+        gameplay.spawnWarpRing(player.x, player.y - 10, "#69B7D8");
+        ui.showAchievement({ title: `Caught: ${caught}!`, desc: `Unique catches: ${gameplay.catches.length}` });
+        persistState();
+      }
+    });
+  } else if (gameplay.fishState === "waiting") {
+    ui.setCustomPrompt("WAITING... [E] CANCEL", () => gameplay.cancelFishing());
+  } else if (nearChest) {
+    ui.setCustomPrompt(gameplay.chestOpened ? "[E] READ NOTE" : "[E] OPEN CHEST", openPlazaChest);
+  } else if (nearPond) {
+    ui.setCustomPrompt("[E] FISH POND", () => {
+      gameplay.startFishing(player.x);
+      audio.playCoin();
+    });
+  } else if (nearFountain) {
+    ui.setCustomPrompt("[E] TOSS COIN", tossFountainCoin);
+  } else {
+    ui.setCustomPrompt(null, null);
+    ui.updateInteractPrompt(nearbyLoc);
+  }
+  if (touchInteract) {
+    touchInteract.disabled = !(nearbyLoc || nearFountain || nearChest || nearPond || gameplay.fishState !== "idle");
+    touchInteract.classList.toggle("is-ready", !touchInteract.disabled);
+  }
+}
+
+function updateCamera(dt) {
+  const vw = view.w / view.scale;
+  const vh = view.h / view.scale;
+  const mapW = activeInterior ? activeInterior.width : WORLD_W;
+  const mapH = activeInterior ? activeInterior.height : WORLD_H;
+  const targetX =
+    vw >= mapW
+      ? -(vw - mapW) / 2
+      : Math.max(0, Math.min(mapW - vw, player.x - vw / 2));
+  const targetY =
+    vh >= mapH
+      ? -(vh - mapH) / 2
+      : Math.max(0, Math.min(mapH - vh, player.y - vh / 2));
+
+  if (!camInitialized || reducedMotion) {
+    camSpringX.snap(targetX);
+    camSpringY.snap(targetY);
+    camInitialized = true;
+  } else {
+    camSpringX.setTarget(targetX, "soft");
+    camSpringY.setTarget(targetY, "soft");
+    camSpringX.step(dt);
+    camSpringY.step(dt);
+  }
+  view.camX = camSpringX.value;
+  view.camY = camSpringY.value;
+}
+
+let prev = performance.now();
+let elapsed = 0;
+
+function renderIntroSprite(t) {
+  if (!introCtx) return;
+  introCtx.clearRect(0, 0, introCanvas.width, introCanvas.height);
+  introCtx.imageSmoothingEnabled = false;
+  const frame = reducedMotion ? 0 : Math.floor(t * 3.5) % 4;
+  drawPlayer(introCtx, 16, 26, "down", frame, t);
+}
+
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (document.hidden) {
+    prev = now;
+    return;
+  }
+  const dt = Math.min(0.05, (now - prev) / 1000);
+  prev = now;
+  elapsed += dt;
+
+  if (!started) {
+    renderIntroSprite(elapsed);
+  } else if (!ui.isModalOpen()) {
+    updatePlayer(dt);
+  }
+
+  if (edgeWarnCooldown > 0) edgeWarnCooldown -= dt;
+  if (activeInterior) {
+    atForestEdge = false;
+    activeInterior.update(dt);
+  } else {
+    world.updateEffects(dt);
+    npcs.update(dt, player);
+    gameplay.update(
+      dt,
+      player,
+      (_, count, total) => {
+        audio.playCoin();
+        arcade.addScore(50, player.x, player.y - 20, "+50", "#F5D16B");
+        ui.updateCoins(count, total, arcade.score);
+        persistState();
+        if (count === total) {
+          audio.playQuestComplete();
+          ui.showAchievement({ title: "Coin Master!", desc: `Collected all ${total} coins in THE PIXELVERSE!` });
+        }
+      },
+      () => audio.playPrompt()
+    );
+  }
+  arcade.update(dt, player, Boolean(activeInterior), {
+    onBlockBump: (bx, by) => {
+      audio.playCoin();
+      world.spawnDiscoveryBurst(bx, by - 12, "#F5D16B");
+      ui.updateCoins(gameplay.coinsCollected.size, INITIAL_COINS.length, arcade.score);
+    },
+    onTargetHit: (tx, ty) => {
+      audio.playDiscover();
+      world.spawnDiscoveryBurst(tx, ty, "#69E4FF");
+      ui.updateCoins(gameplay.coinsCollected.size, INITIAL_COINS.length, arcade.score);
+    },
+    onBarrelJump: () => {
+      audio.playCoin();
+      ui.updateCoins(gameplay.coinsCollected.size, INITIAL_COINS.length, arcade.score);
+    },
+    onBarrelBonk: () => audio.playBonk(),
+  });
+  atmosphere.update(dt, () => {
+    if (!activeInterior) audio.playThunder(atmosphere.weatherMode === "RAIN");
+  });
+  updateCamera(dt);
+
+  // Background deep navy fill outside map edges
+  ctx.fillStyle = activeInterior ? "#101928" : "#17243A";
+  ctx.fillRect(0, 0, view.w, view.h);
+
+  ctx.save();
+  ctx.scale(view.scale, view.scale);
+  ctx.translate(-Math.round(view.camX), -Math.round(view.camY));
+  const drawPlayerState = { ...player, y: player.y - arcade.jumpZ };
+  if (activeInterior) {
+    activeInterior.render(ctx, drawPlayerState, elapsed, hoveredInteriorId, nearbyInterior, reducedMotion);
+    arcade.renderShotsAndPopups(ctx);
+    atmosphere.renderOverlay(ctx, world, elapsed, true, player);
+  } else {
+    world.render(ctx, drawPlayerState, elapsed, hoveredLocId, nearbyLoc, visited, reducedMotion);
+    npcs.render(ctx, elapsed, nearbyNpc);
+    atmosphere.renderFootprints(ctx);
+    gameplay.renderWorldObjects(ctx, drawPlayerState, elapsed);
+    arcade.renderOverworld(ctx, elapsed);
+    arcade.renderShotsAndPopups(ctx);
+    if ((atForestEdge || atNorthDanger) && !activeInterior) {
+      const wx = Math.round(player.x);
+      const wy = Math.round(player.y - 34 + Math.sin(elapsed * 8) * 1.5);
+      const label = atNorthDanger ? "⚠ DANGER AHEAD" : "⚠ DEEP FOREST";
+      ctx.font = 'bold 4.5px "Press Start 2P", monospace';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#101928";
+      ctx.fillRect(wx - 36, wy - 6, 72, 11);
+      ctx.fillStyle = atNorthDanger ? "#E58B50" : "#D95757";
+      ctx.fillRect(wx - 35, wy - 5, 70, 9);
+      ctx.fillStyle = atNorthDanger ? "#101928" : "#FFF6D1";
+      ctx.fillText(label, wx, wy);
+    }
+    atmosphere.renderOverlay(ctx, world, elapsed, false, player);
+  }
+  ctx.restore();
+
+  if (started && !activeInterior) {
+    drawMinimap(minimapCanvas, player, world, visited);
+  }
+}
+
+requestAnimationFrame(loop);
