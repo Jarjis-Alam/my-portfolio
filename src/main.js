@@ -726,26 +726,85 @@ canvas.addEventListener("pointerdown", (e) => {
   }
 });
 
-// Touch / mobile D-pad controls
+// Rock-solid mobile touch / pointer D-pad (supports hold, thumb-slide & clean release)
+const dpadEl = document.querySelector(".dpad");
 const dpadButtons = document.querySelectorAll("[data-dir]");
-dpadButtons.forEach((btn) => {
-  const dirKey = btn.dataset.dir;
-  const startPress = (e) => {
-    e.preventDefault();
+const dpadActiveDirs = new Set();
+
+function syncDpadDirs(nextDirs) {
+  for (const dir of dpadActiveDirs) {
+    if (!nextDirs.has(dir)) {
+      keys.delete(dir);
+      dpadActiveDirs.delete(dir);
+    }
+  }
+  for (const dir of nextDirs) {
+    if (!dpadActiveDirs.has(dir)) {
+      keys.add(dir);
+      dpadActiveDirs.add(dir);
+      moveTarget = null;
+    }
+  }
+  dpadButtons.forEach((btn) => {
+    btn.classList.toggle("is-pressed", dpadActiveDirs.has(btn.dataset.dir));
+  });
+}
+
+function resolveDirAtPoint(x, y) {
+  if (!dpadEl) return null;
+  const el = document.elementFromPoint(x, y);
+  const btn = el?.closest?.("[data-dir]");
+  if (btn) return btn.dataset.dir;
+  // Soft angle fallback if thumb drifts slightly off a button inside the dpad bounds
+  const r = dpadEl.getBoundingClientRect();
+  const dx = x - (r.left + r.width / 2);
+  const dy = y - (r.top + r.height / 2);
+  if (Math.hypot(dx, dy) < 12) return null;
+  return Math.abs(dx) > Math.abs(dy)
+    ? (dx > 0 ? "arrowright" : "arrowleft")
+    : (dy > 0 ? "arrowdown" : "arrowup");
+}
+
+if (dpadEl) {
+  const handleTouches = (e) => {
     if (!started || cutscene.active) return;
-    keys.add(dirKey);
-    moveTarget = null;
-    btn.classList.add("is-pressed");
+    e.preventDefault();
+    e.stopPropagation();
+    const next = new Set();
+    for (let i = 0; i < e.touches.length; i++) {
+      const t = e.touches[i];
+      const d = resolveDirAtPoint(t.clientX, t.clientY);
+      if (d) next.add(d);
+    }
+    syncDpadDirs(next);
   };
-  const endPress = () => {
-    keys.delete(dirKey);
-    btn.classList.remove("is-pressed");
+  dpadEl.addEventListener("touchstart", handleTouches, { passive: false });
+  dpadEl.addEventListener("touchmove", handleTouches, { passive: false });
+  dpadEl.addEventListener("touchend", handleTouches, { passive: false });
+  dpadEl.addEventListener("touchcancel", () => syncDpadDirs(new Set()), { passive: false });
+
+  // Mouse / non-touch pointer fallback for desktop narrow windows
+  let mouseHeld = false;
+  const handlePointer = (e) => {
+    if (e.pointerType === "touch" || !mouseHeld) return;
+    if (!started || cutscene.active) return;
+    e.preventDefault();
+    const d = resolveDirAtPoint(e.clientX, e.clientY);
+    syncDpadDirs(d ? new Set([d]) : new Set());
   };
-  btn.addEventListener("pointerdown", startPress);
-  btn.addEventListener("pointerup", endPress);
-  btn.addEventListener("pointercancel", endPress);
-  btn.addEventListener("pointerleave", endPress);
-});
+  dpadEl.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch") return;
+    mouseHeld = true;
+    handlePointer(e);
+  });
+  window.addEventListener("pointermove", handlePointer);
+  window.addEventListener("pointerup", () => {
+    if (!mouseHeld) return;
+    mouseHeld = false;
+    syncDpadDirs(new Set());
+  });
+  window.addEventListener("blur", () => syncDpadDirs(new Set()));
+}
 
 function openPlazaChest() {
   if (!gameplay.chestOpened) {
