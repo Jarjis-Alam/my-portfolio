@@ -12,12 +12,12 @@ import { audio } from "./audio.js?v=10";
 import {
   renderArchitectureDiagram,
   mountGithubFeed,
-} from "./features.js?v=1";
+} from "./features.js?v=2";
 import {
   renderCodeSnippetHTML,
   mountLanguageBar,
-} from "./cs-features.js?v=1";
-import { renderTradeoffsHTML } from "./cs-lab.js?v=1";
+} from "./cs-features.js?v=2";
+import { renderTradeoffsHTML } from "./cs-lab.js?v=2";
 import {
   attachMagnetic,
   animateOdometerCoins,

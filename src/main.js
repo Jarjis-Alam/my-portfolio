@@ -3,7 +3,7 @@
 import { CERTIFICATES, LOCATIONS, PROJECTS, SKILL_CATEGORIES } from "./data.js?v=2";
 import { audio } from "./audio.js?v=10";
 import { GameWorld, MAP_COLS, MAP_ROWS, TILE, WORLD_H, WORLD_W } from "./world.js?v=8";
-import { GameUI } from "./ui.js?v=13";
+import { GameUI } from "./ui.js?v=14";
 import { actLabel, drawPlayer } from "./sprites.js?v=6";
 import { createSpring } from "./motion.js?v=2";
 import { InteriorRoom, hasInterior } from "./interiors.js?v=10";
@@ -25,18 +25,18 @@ import {
   renderTrophiesHTML,
   mountPixelSnake,
   getSnakeBest,
-} from "./features.js?v=1";
+} from "./features.js?v=2";
 import {
   mountTerminal,
   mountSkillGraph,
   renderCourseworkHTML,
   printDevConsoleBanner,
-} from "./cs-features.js?v=1";
+} from "./cs-features.js?v=2";
 import {
   renderControlsSheetHTML,
   renderChangelogHTML,
   mountQueryLab,
-} from "./cs-lab.js?v=1";
+} from "./cs-lab.js?v=2";
 
 const SESSION_STARTED = "pixelverse_started_v1";
 

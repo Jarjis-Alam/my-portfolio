@@ -179,12 +179,15 @@ export async function mountLanguageBar(containerEl) {
     }
     if (!total) throw new Error("No languages");
     const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
+    ));
     containerEl.innerHTML = `
       <div class="lang-bar" aria-label="GitHub repository language distribution">
-        ${entries.map(([lang, n]) => `<span style="width:${((n / total) * 100).toFixed(1)}%;background:${colors[lang] || "#9FB0C8"};" title="${lang}: ${n} repos"></span>`).join("")}
+        ${entries.map(([lang, n]) => `<span style="width:${((n / total) * 100).toFixed(1)}%;background:${colors[lang] || "#9FB0C8"};" title="${esc(lang)}: ${Number(n) || 0} repos"></span>`).join("")}
       </div>
       <div class="lang-legend">
-        ${entries.map(([lang, n]) => `<span><i style="background:${colors[lang] || "#9FB0C8"};"></i>${lang} ${Math.round((n / total) * 100)}%</span>`).join("")}
+        ${entries.map(([lang, n]) => `<span><i style="background:${colors[lang] || "#9FB0C8"};"></i>${esc(lang)} ${Math.round((n / total) * 100)}%</span>`).join("")}
       </div>
     `;
   } catch {
@@ -253,13 +256,13 @@ export function mountTerminal(containerEl, { onOpenProject, onClose, audio }) {
     } else if (name === "experience") {
       EXPERIENCE.forEach((e) => print(`${e.org} — ${e.role} (${e.period})`));
     } else if (name === "resume") {
-      window.open("./assets/Munshi_Jarjis_Alam_Resume.pdf", "_blank");
+      window.open("./assets/Munshi_Jarjis_Alam_Resume.pdf", "_blank", "noopener,noreferrer");
       print("Opened Munshi_Jarjis_Alam_Resume.pdf");
     } else if (name === "github") {
-      window.open(PLAYER.githubProfile, "_blank");
+      window.open(PLAYER.githubProfile, "_blank", "noopener,noreferrer");
       print(PLAYER.githubProfile);
     } else if (name === "linkedin") {
-      window.open(PLAYER.linkedinProfile, "_blank");
+      window.open(PLAYER.linkedinProfile, "_blank", "noopener,noreferrer");
       print(PLAYER.linkedinProfile);
     } else if (name === "contact") {
       print(`Email: ${PLAYER.contactEmail}`);

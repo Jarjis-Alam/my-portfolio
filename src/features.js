@@ -138,6 +138,21 @@ export function renderTrophiesHTML({ visited, coinsCollected, totalCoins, chestO
   `;
 }
 
+function escHtml(val) {
+  return String(val ?? "").replace(/[&<>"']/g, (ch) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
+  ));
+}
+
+function safeHttpsUrl(url, fallback) {
+  try {
+    const parsed = new URL(String(url));
+    return parsed.protocol === "https:" ? parsed.href : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export async function mountGithubFeed(containerEl) {
   if (!containerEl) return;
   containerEl.innerHTML = `<p class="rpg-text" style="margin:0;font-size:12px;">Loading public repositories from GitHub...</p>`;
@@ -149,15 +164,15 @@ export async function mountGithubFeed(containerEl) {
     containerEl.innerHTML = `
       <div class="gh-feed-grid">
         ${repos.map((r) => `
-          <a class="gh-repo-card" href="${r.html_url}" target="_blank" rel="noopener noreferrer">
-            <strong>${r.name}</strong>
-            <span>${r.description || "Public repository"}</span>
-            <small>${r.language || "Code"} · ★ ${r.stargazers_count || 0}</small>
+          <a class="gh-repo-card" href="${escHtml(safeHttpsUrl(r.html_url, PLAYER.githubProfile))}" target="_blank" rel="noopener noreferrer">
+            <strong>${escHtml(r.name)}</strong>
+            <span>${escHtml(r.description || "Public repository")}</span>
+            <small>${escHtml(r.language || "Code")} · ★ ${Number(r.stargazers_count) || 0}</small>
           </a>
         `).join("")}
       </div>`;
   } catch {
-    containerEl.innerHTML = `<p class="rpg-text" style="margin:0;font-size:12px;">Live feed offline — view all repositories on <a href="${PLAYER.githubProfile}" target="_blank" rel="noopener noreferrer">github.com/Jarjis-Alam</a>.</p>`;
+    containerEl.innerHTML = `<p class="rpg-text" style="margin:0;font-size:12px;">Live feed offline — view all repositories on <a href="${escHtml(PLAYER.githubProfile)}" target="_blank" rel="noopener noreferrer">github.com/Jarjis-Alam</a>.</p>`;
   }
 }
 

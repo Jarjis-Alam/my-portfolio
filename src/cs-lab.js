@@ -164,13 +164,16 @@ export function mountQueryLab(containerEl) {
       return { p, score: Math.min(0.99, sim * 1.4), hits };
     }).sort((a, b) => b.score - a.score);
 
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
+    ));
     ragOut.innerHTML = ranked.map((r) => `
       <div class="tradeoff-item" style="padding:7px 10px;">
         <div style="display:flex;justify-content:space-between;font-size:12px;">
-          <strong>${r.p.title}</strong>
+          <strong>${esc(r.p.title)}</strong>
           <span style="font-family:var(--font-pixel);font-size:7px;color:#315c43;">SCORE ${r.score.toFixed(2)}</span>
         </div>
-        <p style="margin:2px 0 0;font-size:11px;">Matched: ${r.hits.length ? r.hits.join(", ") : "none"}</p>
+        <p style="margin:2px 0 0;font-size:11px;">Matched: ${r.hits.length ? esc(r.hits.join(", ")) : "none"}</p>
       </div>
     `).join("");
   };
