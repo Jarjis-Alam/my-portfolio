@@ -1,13 +1,13 @@
 // Main game loop, input controller, camera, and start-screen live world
 
 import { CERTIFICATES, LOCATIONS, PROJECTS, SKILL_CATEGORIES } from "./data.js?v=2";
-import { audio } from "./audio.js?v=9";
-import { GameWorld, MAP_COLS, MAP_ROWS, TILE, WORLD_H, WORLD_W } from "./world.js?v=4";
-import { GameUI } from "./ui.js?v=10";
-import { drawPlayer } from "./sprites.js?v=2";
+import { audio } from "./audio.js?v=10";
+import { GameWorld, MAP_COLS, MAP_ROWS, TILE, WORLD_H, WORLD_W } from "./world.js?v=8";
+import { GameUI } from "./ui.js?v=13";
+import { actLabel, drawPlayer } from "./sprites.js?v=6";
 import { createSpring } from "./motion.js?v=2";
-import { InteriorRoom, hasInterior } from "./interiors.js?v=5";
-import { Atmosphere, drawMinimap } from "./extras.js?v=7";
+import { InteriorRoom, hasInterior } from "./interiors.js?v=10";
+import { Atmosphere, drawMinimap } from "./extras.js?v=9";
 import {
   ClassicGameplay,
   INITIAL_COINS,
@@ -17,7 +17,7 @@ import {
 } from "./gameplay.js";
 import { findPath } from "./pathfinding.js";
 import { RetroArcade } from "./arcade.js";
-import { OverworldNPCs } from "./npcs.js";
+import { OverworldNPCs } from "./npcs.js?v=2";
 import { IntroCutscene } from "./cutscene.js?v=5";
 import {
   renderBriefingHTML,
@@ -216,6 +216,26 @@ function enterLocation(loc) {
         ui.showAchievement({
           title: "World Explorer!",
           desc: "All 5 locations in THE PIXELVERSE discovered.",
+        });
+        ui.openCustomModal({
+          id: "finale",
+          code: "QUEST COMPLETE · 5 / 5",
+          title: "THANK YOU FOR EXPLORING",
+          npc: "Munshi Jarjis Alam",
+          greeting: "You discovered every corner of THE PIXELVERSE. Let's build something together!",
+          color: "#F5D16B",
+          html: `
+            <div class="rpg-card" style="text-align:center;">
+              <p class="rpg-label" style="font-size:9px;color:#315C43;">★ ALL 5 LOCATIONS DISCOVERED ★</p>
+              <p class="rpg-text">Thanks for taking the time to explore my interactive portfolio. Feel free to grab my resume or reach out directly.</p>
+              <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:14px;">
+                <a class="rpg-btn is-small" href="./assets/Munshi_Jarjis_Alam_Resume.pdf" download="Munshi_Jarjis_Alam_Resume.pdf">↓ DOWNLOAD RESUME</a>
+                <a class="rpg-btn is-small is-secondary" href="mailto:jarjisalam19@gmail.com">EMAIL ME</a>
+                <a class="rpg-btn is-small is-secondary" href="https://github.com/Jarjis-Alam" target="_blank" rel="noopener noreferrer">GITHUB ↗</a>
+                <a class="rpg-btn is-small is-secondary" href="https://linkedin.com/in/jarjisalam/" target="_blank" rel="noopener noreferrer">LINKEDIN ↗</a>
+              </div>
+            </div>
+          `,
         });
       }, 900);
     }
@@ -965,7 +985,7 @@ function updatePlayer(dt) {
     if (id && id !== lastPromptId) audio.playPrompt();
     lastPromptId = id;
     ui.setCustomPrompt(
-      nearbyInterior ? `[E] ${nearbyInterior.label}` : null,
+      nearbyInterior ? actLabel(nearbyInterior.label) : null,
       nearbyInterior ? () => interactInterior(nearbyInterior) : null
     );
     if (touchInteract) {
@@ -999,13 +1019,13 @@ function updatePlayer(dt) {
   lastPromptId = newPromptId;
   if (nearbyNpc && gameplay.fishState === "idle") {
     const isPet = nearbyNpc.kind === "cat" || nearbyNpc.kind === "dog" || nearbyNpc.kind === "bird";
-    ui.setCustomPrompt(`${isPet ? "[E] PET" : "[E] TALK"}: ${nearbyNpc.name.split(" · ")[0].toUpperCase()}`, () => {
+    ui.setCustomPrompt(`${actLabel(isPet ? "PET" : "TALK")}: ${nearbyNpc.name.split(" · ")[0].toUpperCase()}`, () => {
       audio.playSelect();
       if (isPet) gameplay.triggerEmote("♥");
       ui.showAchievement({ title: nearbyNpc.name, desc: nearbyNpc.line });
     });
   } else if (gameplay.fishState === "bite") {
-    ui.setCustomPrompt("[E] REEL IN!", () => {
+    ui.setCustomPrompt(actLabel("REEL IN!"), () => {
       const caught = gameplay.reelFish();
       if (caught) {
         audio.playDiscover();
@@ -1015,16 +1035,16 @@ function updatePlayer(dt) {
       }
     });
   } else if (gameplay.fishState === "waiting") {
-    ui.setCustomPrompt("WAITING... [E] CANCEL", () => gameplay.cancelFishing());
+    ui.setCustomPrompt(`WAITING... ${actLabel("CANCEL")}`, () => gameplay.cancelFishing());
   } else if (nearChest) {
-    ui.setCustomPrompt(gameplay.chestOpened ? "[E] READ NOTE" : "[E] OPEN CHEST", openPlazaChest);
+    ui.setCustomPrompt(gameplay.chestOpened ? actLabel("READ NOTE") : actLabel("OPEN CHEST"), openPlazaChest);
   } else if (nearPond) {
-    ui.setCustomPrompt("[E] FISH POND", () => {
+    ui.setCustomPrompt(actLabel("FISH POND"), () => {
       gameplay.startFishing(player.x);
       audio.playCoin();
     });
   } else if (nearFountain) {
-    ui.setCustomPrompt("[E] TOSS COIN", tossFountainCoin);
+    ui.setCustomPrompt(actLabel("TOSS COIN"), tossFountainCoin);
   } else {
     ui.setCustomPrompt(null, null);
     ui.updateInteractPrompt(nearbyLoc);
@@ -1175,7 +1195,7 @@ function loop(now) {
     arcade.renderShotsAndPopups(ctx);
     atmosphere.renderOverlay(ctx, world, elapsed, true, player);
   } else {
-    world.render(ctx, drawPlayerState, elapsed, hoveredLocId, nearbyLoc, visited, reducedMotion, atmosphere.timeMode.id);
+    world.render(ctx, drawPlayerState, elapsed, hoveredLocId, nearbyLoc, visited, reducedMotion, atmosphere.effectiveTimeId, atmosphere.snowMix, atmosphere.rainMix);
     npcs.render(ctx, elapsed, nearbyNpc);
     atmosphere.renderFootprints(ctx);
     gameplay.renderWorldObjects(ctx, drawPlayerState, elapsed);
@@ -1527,6 +1547,51 @@ function openChangelog() {
     html: renderChangelogHTML(),
   });
 }
+
+// Subtle haptic feedback on supported mobile devices (no-op on desktop/iOS)
+const haptic = (ms = 12) => {
+  try { navigator.vibrate?.(ms); } catch {}
+};
+
+// Virtual JUMP button for mobile players
+document.getElementById("touchJump")?.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  if (!started || cutscene.active) return;
+  if (arcade.jump()) {
+    audio.playJump();
+    haptic(12);
+  }
+});
+
+// Dismissible portrait rotate tip on narrow phones
+const rotateTip = document.getElementById("rotateTip");
+if (rotateTip) {
+  try {
+    if (sessionStorage.getItem("pv_rot_dismiss") !== "1") rotateTip.hidden = false;
+  } catch {
+    rotateTip.hidden = false;
+  }
+  document.getElementById("rotateTipClose")?.addEventListener("click", () => {
+    rotateTip.hidden = true;
+    try { sessionStorage.setItem("pv_rot_dismiss", "1"); } catch {}
+  });
+}
+
+// Mobile-only Time & Weather toggle buttons inside MENU ▾
+document.getElementById("mobTimeBtn")?.addEventListener("click", () => {
+  timeBtn?.click();
+  const btn = document.getElementById("mobTimeBtn");
+  if (btn && timeBtn) btn.textContent = timeBtn.textContent;
+  haptic(10);
+});
+document.getElementById("mobWeatherBtn")?.addEventListener("click", () => {
+  weatherBtn?.click();
+  const btn = document.getElementById("mobWeatherBtn");
+  if (btn && weatherBtn) btn.textContent = weatherBtn.textContent;
+  haptic(10);
+});
+
+document.getElementById("touchInteract")?.addEventListener("click", () => haptic(14));
 
 document.getElementById("queryLabMenuBtn")?.addEventListener("click", () => { closeNavDrop(); openQueryLab(); });
 document.getElementById("astarMenuBtn")?.addEventListener("click", () => { closeNavDrop(); toggleAstarOverlay(); });

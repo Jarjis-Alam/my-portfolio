@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css?v=10">
+<link rel="stylesheet" href="./styles.css?v=11">
 </head>
 <body>
 <div class="game-shell">
@@ -139,7 +139,7 @@
   <div class="audio-mixer pixel-box-dark" id="audioMixer" hidden aria-label="Audio volume mixer">
     <div class="mixer-row">
       <label for="bgmVol">BGM</label>
-      <input type="range" id="bgmVol" min="0" max="0.4" step="0.01" value="0.05">
+      <input type="range" id="bgmVol" min="0" max="0.15" step="0.005" value="0.015">
     </div>
     <div class="mixer-row">
       <label for="sfxVol">SFX</label>
@@ -159,6 +159,12 @@
     <button type="button" id="mqSnake">PLAY</button>
   </nav>
 
+  <!-- Dismissible portrait rotate tip on narrow phones -->
+  <div class="rotate-tip pixel-box-dark" id="rotateTip" hidden>
+    <span>↻ ROTATE FOR BEST VIEW</span>
+    <button type="button" id="rotateTipClose" aria-label="Dismiss tip">✕</button>
+  </div>
+
   <!-- Mobile / Tablet Touch Controls -->
   <div class="touch-controls" aria-label="Touch movement controls">
     <div class="dpad">
@@ -168,7 +174,10 @@
       <button type="button" class="dpad-btn dpad-right" data-dir="arrowright" aria-label="Move right">▶</button>
       <button type="button" class="dpad-btn dpad-down" data-dir="arrowdown" aria-label="Move down">▼</button>
     </div>
-    <button type="button" class="touch-action-btn" id="touchInteract" disabled aria-label="Interact with nearby location">ENTER</button>
+    <div class="touch-actions-right">
+      <button type="button" class="touch-jump-btn" id="touchJump" aria-label="Jump">JUMP</button>
+      <button type="button" class="touch-action-btn" id="touchInteract" disabled aria-label="Interact with nearby location">ENTER</button>
+    </div>
   </div>
 
   <!-- Optional subtle retro CRT scanline overlay (off by default) -->
@@ -229,6 +238,6 @@
   </section>
 </div>
 
-<script type="module" src="./src/main.js?v=21"></script>
+<script type="module" src="./src/main.js?v=31"></script>
 </body>
 </html>

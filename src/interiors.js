@@ -3,7 +3,7 @@
 // bookshelves, potted plants, sunlit window shafts, tapestries, and 10 unique cat breeds.
 
 import { PROJECTS, SKILL_CATEGORIES } from "./data.js?v=2";
-import { PALETTE, drawPlayer, drawPlayerArrow } from "./sprites.js?v=2";
+import { PALETTE, actLabel, drawPlayer, drawPlayerArrow, isTouchUI } from "./sprites.js?v=6";
 
 export const INT_TILE = 16;
 
@@ -173,22 +173,25 @@ function baseWallsAndExit(cols, rows, exitLabel = "EXIT") {
 
 function buildCreativeForge() {
   const base = baseWallsAndExit(20, 14);
+  // 4 LARGE framed project paintings arranged prominently on the back gallery wall
+  // so all four are immediately visible upon entering the room.
   const stations = [
-    { id: "meshpay", kind: "vault", action: "project", projectId: "meshpay", label: "MESHPAY", x: 2.6 * INT_TILE, y: 3.3 * INT_TILE, w: 3.2 * INT_TILE, h: 2.1 * INT_TILE, ix: 4.2 * INT_TILE, iy: 5.9 * INT_TILE, accent: "#E58B50" },
-    { id: "vortex", kind: "server", action: "project", projectId: "vortex", label: "VORTEX", x: 14.2 * INT_TILE, y: 3.3 * INT_TILE, w: 3.2 * INT_TILE, h: 2.1 * INT_TILE, ix: 15.8 * INT_TILE, iy: 5.9 * INT_TILE, accent: "#69B7D8" },
-    { id: "nexora", kind: "analytics", action: "project", projectId: "nexora", label: "NEXORA", x: 2.6 * INT_TILE, y: 8.1 * INT_TILE, w: 3.2 * INT_TILE, h: 2.1 * INT_TILE, ix: 4.2 * INT_TILE, iy: 10.6 * INT_TILE, accent: "#8C72BC" },
-    { id: "lumora", kind: "ai", action: "project", projectId: "lumora", label: "LUMORA", x: 14.2 * INT_TILE, y: 8.1 * INT_TILE, w: 3.2 * INT_TILE, h: 2.1 * INT_TILE, ix: 15.8 * INT_TILE, iy: 10.6 * INT_TILE, accent: "#64A85C" },
+    { id: "meshpay", kind: "painting", action: "project", projectId: "meshpay", label: "MESHPAY", x: 24, y: 8, w: 50, h: 36, ix: 49, iy: 60, accent: "#E58B50", frame: "#B45E32", frameHi: "#F6AA6E" },
+    { id: "vortex", kind: "painting", action: "project", projectId: "vortex", label: "VORTEX", x: 88, y: 8, w: 50, h: 36, ix: 113, iy: 60, accent: "#69B7D8", frame: "#38688C", frameHi: "#B9E4F2" },
+    { id: "nexora", kind: "painting", action: "project", projectId: "nexora", label: "NEXORA", x: 182, y: 8, w: 50, h: 36, ix: 207, iy: 60, accent: "#8C72BC", frame: "#533E7A", frameHi: "#C7B2EB" },
+    { id: "lumora", kind: "painting", action: "project", projectId: "lumora", label: "LUMORA", x: 246, y: 8, w: 50, h: 36, ix: 271, iy: 60, accent: "#64A85C", frame: "#2E5E3E", frameHi: "#A6E29B" },
   ];
+  // Solid furniture colliders (kept spacious so the player walks freely around the gallery)
   base.colliders.push(
-    { x: 8.2 * INT_TILE, y: 6.8 * INT_TILE, w: 3.6 * INT_TILE, h: 1.8 * INT_TILE },
-    { x: 1.1 * INT_TILE, y: 10.8 * INT_TILE, w: 1.4 * INT_TILE, h: 1.1 * INT_TILE },
-    { x: 17.5 * INT_TILE, y: 10.8 * INT_TILE, w: 1.4 * INT_TILE, h: 1.1 * INT_TILE }
+    { x: 132, y: 112, w: 56, h: 28 }, // central worktable
+    { x: 26, y: 150, w: 44, h: 28 },  // retro computer workstation (bottom-left)
+    { x: 250, y: 146, w: 46, h: 32 }  // wooden bookshelf (bottom-right)
   );
-  stations.forEach((s) => base.colliders.push({ x: s.x + 2, y: s.y + 8, w: s.w - 4, h: s.h - 8 }));
-  const embers = Array.from({ length: 14 }, (_, i) => ({
-    x: 24 + (i * 23) % (base.width - 48),
-    y: 44 + (i * 19) % (base.height - 80),
-    speed: 6 + (i % 4) * 3,
+  // Subtle warm floating dust motes catching gallery lantern light
+  const embers = Array.from({ length: 12 }, (_, i) => ({
+    x: 24 + (i * 25) % (base.width - 48),
+    y: 44 + (i * 17) % (base.height - 80),
+    speed: 4 + (i % 3) * 2,
     phase: i * 1.3,
   }));
   return {
@@ -196,15 +199,15 @@ function buildCreativeForge() {
     id: "forge",
     name: "CREATIVE FORGE",
     accent: "#F5D16B",
-    floorA: "#6E4935",
-    floorB: "#613F2D",
-    wall: "#8B4232",
-    wallLine: "#622B20",
-    rugA: "#4B2639",
-    rugB: "#6E354D",
+    floorA: "#8A5D3B",
+    floorB: "#7C5233",
+    wall: "#5B3926",
+    wallLine: "#43281A",
+    rugA: "#223A57",
+    rugB: "#315075",
     spawnX: 10 * INT_TILE,
-    spawnY: 11.2 * INT_TILE,
-    npc: { x: 10 * INT_TILE, y: 5.5 * INT_TILE, shirt: "#E58B50", hair: "#2B1E1A", name: "Master Builder" },
+    spawnY: 11.3 * INT_TILE,
+    npc: { x: 10 * INT_TILE, y: 5.9 * INT_TILE, shirt: "#E58B50", hair: "#2B1E1A", name: "Gallery Curator" },
     stations,
     embers,
   };
@@ -273,7 +276,7 @@ function buildInventoryRoom() {
     const y = (3.8 + row * 4.2) * INT_TILE;
     return {
       id: `skill_${i}`,
-      kind: "pedestal",
+      kind: "chest",
       action: "location",
       locId: "inventory",
       label: cat.category.toUpperCase() === "PROGRAMMING" ? "PROGRAMMING" : cat.category.toUpperCase() === "TOOLS" ? "TOOLS & ART" : cat.category.toUpperCase(),
@@ -309,9 +312,9 @@ function buildInventoryRoom() {
 function buildQuestBoard() {
   const base = baseWallsAndExit(20, 14);
   const stations = [
-    { id: "mail", kind: "post", action: "location", locId: "questboard", label: "EMAIL", x: 3.2 * INT_TILE, y: 4.5 * INT_TILE, w: 3.2 * INT_TILE, h: 2 * INT_TILE, ix: 4.8 * INT_TILE, iy: 7.0 * INT_TILE, accent: "#F5D16B" },
-    { id: "links", kind: "post", action: "location", locId: "questboard", label: "GITHUB / LI", x: 8.4 * INT_TILE, y: 4.2 * INT_TILE, w: 3.2 * INT_TILE, h: 2 * INT_TILE, ix: 10 * INT_TILE, iy: 6.8 * INT_TILE, accent: "#69B7D8" },
-    { id: "collab", kind: "post", action: "location", locId: "questboard", label: "COLLAB", x: 13.6 * INT_TILE, y: 4.5 * INT_TILE, w: 3.2 * INT_TILE, h: 2 * INT_TILE, ix: 15.2 * INT_TILE, iy: 7.0 * INT_TILE, accent: "#64A85C" },
+    { id: "mail", kind: "mailbox", action: "location", locId: "questboard", label: "EMAIL", x: 3.2 * INT_TILE, y: 4.5 * INT_TILE, w: 3.2 * INT_TILE, h: 2 * INT_TILE, ix: 4.8 * INT_TILE, iy: 7.0 * INT_TILE, accent: "#F5D16B" },
+    { id: "links", kind: "postpc", action: "location", locId: "questboard", label: "GITHUB / LI", x: 8.4 * INT_TILE, y: 4.2 * INT_TILE, w: 3.2 * INT_TILE, h: 2 * INT_TILE, ix: 10 * INT_TILE, iy: 6.8 * INT_TILE, accent: "#69B7D8" },
+    { id: "collab", kind: "envelope", action: "location", locId: "questboard", label: "COLLAB", x: 13.6 * INT_TILE, y: 4.5 * INT_TILE, w: 3.2 * INT_TILE, h: 2 * INT_TILE, ix: 15.2 * INT_TILE, iy: 7.0 * INT_TILE, accent: "#64A85C" },
   ];
   stations.forEach((s) => base.colliders.push({ x: s.x + 2, y: s.y + 8, w: s.w - 4, h: s.h - 8 }));
   return {
@@ -389,21 +392,24 @@ export class InteriorRoom {
     let bestDist = Infinity;
     for (const s of this.data.stations) {
       const d = Math.hypot(x - s.ix, y - s.iy);
-      if (d <= 28 && d < bestDist) {
+      const radius = s.kind === "painting" ? 30 : 28;
+      if (d <= radius && d < bestDist) {
         bestDist = d;
-        best = { type: "station", station: s, label: s.label, cx: s.x + s.w / 2, cy: s.y };
+        const promptLabel = s.kind === "painting" ? `INSPECT ${s.label}` : s.label;
+        best = { type: "station", station: s, label: promptLabel, cx: s.x + s.w / 2, cy: s.kind === "painting" ? s.y + s.h + 2 : s.y };
       }
     }
     return best;
   }
 
   findAtPoint(wx, wy) {
+    const pad = isTouchUI() ? 10 : 4;
     const ez = this.data.exitZone;
-    if (wx >= ez.x - 4 && wx <= ez.x + ez.w + 4 && wy >= ez.y - 4 && wy <= ez.y + ez.h + 8) {
+    if (wx >= ez.x - pad && wx <= ez.x + ez.w + pad && wy >= ez.y - pad && wy <= ez.y + ez.h + pad + 4) {
       return { type: "exit", label: "EXIT TO WORLD", x: ez.cx, y: ez.cy - 4 };
     }
     for (const s of this.data.stations) {
-      if (wx >= s.x - 4 && wx <= s.x + s.w + 4 && wy >= s.y - 10 && wy <= s.y + s.h + 6) {
+      if (wx >= s.x - pad && wx <= s.x + s.w + pad && wy >= s.y - 10 - (isTouchUI() ? 4 : 0) && wy <= s.y + s.h + pad + 2) {
         return { type: "station", station: s, label: s.label, x: s.ix, y: s.iy };
       }
     }
@@ -460,30 +466,62 @@ export class InteriorRoom {
     // Deep floor shadow under wall
     px(ctx, INT_TILE, 48, width - 2 * INT_TILE, 5, "rgba(16,25,40,0.38)");
 
-    // Exposed vertical ceiling timber beams
-    for (const bx of [24, 92, 224, 292]) {
+    // Exposed vertical ceiling timber beams (skip middle beams on Creative Forge gallery wall)
+    const beams = id === "forge" ? [14, 157, 300] : [24, 92, 224, 292];
+    for (const bx of beams) {
       px(ctx, bx, 0, 6, 48, PALETTE.woodDark);
       px(ctx, bx + 1, 0, 2, 48, PALETTE.woodLight);
     }
 
-    // Recessed windows + warm sunlit floor shafts
-    [6.1 * INT_TILE, 12.4 * INT_TILE].forEach((wx) => {
-      px(ctx, wx, 9, 24, 22, PALETTE.outline);
-      px(ctx, wx + 2, 11, 20, 18, PALETTE.sky);
-      px(ctx, wx + 4, 13, 16, 8, PALETTE.skyLight);
-      px(ctx, wx + 11, 11, 2, 18, PALETTE.woodDark);
-      px(ctx, wx + 2, 19, 20, 2, PALETTE.woodDark);
-      // Warm diagonal light shaft on floor
-      ctx.fillStyle = "rgba(255, 240, 196, 0.1)";
-      ctx.fillRect(wx - 4, 48, 32, 34);
-    });
+    if (id === "forge") {
+      // Gallery warm wall-mounted lanterns & central gallery plaque between the pairs of paintings
+      drawWallSconce(ctx, 158, 16, tick);
+      px(ctx, 146, 30, 28, 10, PALETTE.outline);
+      px(ctx, 148, 32, 24, 6, PALETTE.navy);
+      ctx.font = 'bold 4px "Press Start 2P", monospace';
+      ctx.textAlign = "center";
+      ctx.fillStyle = PALETTE.yellow;
+      ctx.fillText("GALLERY", 160, 36);
+      // Warm overhead gallery lighting cones casting soft pools onto wall & floor under each painting
+      stations.forEach((s) => {
+        const cx = s.x + s.w / 2;
+        const flick = 0.1 + Math.sin(tick * 2.4 + cx * 0.05) * 0.02;
+        // Picture-lamp brass bar above frame
+        px(ctx, cx - 8, s.y - 4, 16, 3, PALETTE.outline);
+        px(ctx, cx - 7, s.y - 3, 14, 1, PALETTE.yellow);
+        ctx.fillStyle = `rgba(255, 232, 158, ${flick.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.moveTo(cx - 10, s.y - 1);
+        ctx.lineTo(cx + 10, s.y - 1);
+        ctx.lineTo(cx + 30, s.y + s.h + 26);
+        ctx.lineTo(cx - 30, s.y + s.h + 26);
+        ctx.closePath();
+        ctx.fill();
+      });
+    } else {
+      // Recessed windows with drifting pixel clouds + warm sunlit floor shafts (other interiors)
+      [6.1 * INT_TILE, 12.4 * INT_TILE].forEach((wx, idx) => {
+        px(ctx, wx, 9, 24, 22, PALETTE.outline);
+        px(ctx, wx + 2, 11, 20, 18, PALETTE.sky);
+        px(ctx, wx + 4, 13, 16, 8, PALETTE.skyLight);
+        if (!reducedMotion) {
+          const clx = Math.round(wx + 3 + ((tick * 3 + idx * 9) % 12));
+          px(ctx, clx, 14, 6, 2, "#FFFFFF");
+        }
+        px(ctx, wx + 11, 11, 2, 18, PALETTE.woodDark);
+        px(ctx, wx + 2, 19, 20, 2, PALETTE.woodDark);
+        // Warm diagonal light shaft on floor
+        ctx.fillStyle = "rgba(255, 240, 196, 0.1)";
+        ctx.fillRect(wx - 4, 48, 32, 34);
+      });
 
-    // Warm glowing wall sconces flanking the room
-    drawWallSconce(ctx, 42, 18, tick);
-    drawWallSconce(ctx, 274, 18, tick);
+      // Warm glowing wall sconces flanking the room
+      drawWallSconce(ctx, 42, 18, tick);
+      drawWallSconce(ctx, 274, 18, tick);
 
-    // SIGNATURE CENTERPIECE CHIMNEY FIREPLACE ON BACK WALL!
-    drawFireplace(ctx, width / 2, 16, tick, this.data.accent, id === "forge" || id === "guild");
+      // SIGNATURE CENTERPIECE CHIMNEY FIREPLACE ON BACK WALL!
+      drawFireplace(ctx, width / 2, 16, tick, this.data.accent, id === "guild");
+    }
 
     // Guild Hall extra gold-trimmed purple tapestries
     if (id === "guild") {
@@ -518,55 +556,88 @@ export class InteriorRoom {
     const drawables = [];
 
     // Lush corner potted plants in every interior
-    drawables.push({ y: 4.5 * INT_TILE, draw: () => drawPottedPlant(ctx, 1.3 * INT_TILE, 3.0 * INT_TILE) });
-    drawables.push({ y: 4.5 * INT_TILE, draw: () => drawPottedPlant(ctx, 17.9 * INT_TILE, 3.0 * INT_TILE) });
-    if (id !== "forge") {
+    if (id === "forge") {
+      drawables.push({ y: 4.5 * INT_TILE, draw: () => drawPottedPlant(ctx, 18, 48) });
+      drawables.push({ y: 4.5 * INT_TILE, draw: () => drawPottedPlant(ctx, 290, 48) });
+      drawables.push({ y: 12.1 * INT_TILE, draw: () => drawPottedPlant(ctx, 18, 178) });
+      drawables.push({ y: 12.1 * INT_TILE, draw: () => drawPottedPlant(ctx, 290, 178) });
+    } else {
+      drawables.push({ y: 4.5 * INT_TILE, draw: () => drawPottedPlant(ctx, 1.3 * INT_TILE, 3.0 * INT_TILE) });
+      drawables.push({ y: 4.5 * INT_TILE, draw: () => drawPottedPlant(ctx, 17.9 * INT_TILE, 3.0 * INT_TILE) });
       drawables.push({ y: 12.1 * INT_TILE, draw: () => drawPottedPlant(ctx, 1.4 * INT_TILE, 10.6 * INT_TILE) });
       drawables.push({ y: 12.1 * INT_TILE, draw: () => drawPottedPlant(ctx, 17.8 * INT_TILE, 10.6 * INT_TILE) });
     }
 
-    // Creative Forge hearth, crates & central drafting table
+    // Creative Forge Gallery furnishings: computer workstation, wooden bookshelf & central worktable
     if (id === "forge") {
+      // Bottom-left retro developer computer workstation
       drawables.push({
-        y: 12 * INT_TILE,
+        y: 178,
         draw: () => {
-          const fx = 1.1 * INT_TILE;
-          const fy = 10.7 * INT_TILE;
-          const glow = Math.sin(tick * 8) > 0 ? PALETTE.yellow : PALETTE.orangeLight;
-          px(ctx, fx, fy, 22, 20, PALETTE.outline);
-          px(ctx, fx + 2, fy + 2, 18, 16, PALETTE.stoneDark);
-          px(ctx, fx + 5, fy + 6, 12, 10, PALETTE.orangeDark);
-          px(ctx, fx + 7, fy + 8, 8, 8, glow);
+          const cx = 26;
+          const cy = 150;
+          ctx.fillStyle = "rgba(16,25,40,0.34)";
+          ctx.fillRect(cx + 2, cy + 25, 42, 6);
+          // Oak desk
+          px(ctx, cx, cy + 12, 44, 16, PALETTE.outline);
+          px(ctx, cx + 2, cy + 14, 40, 9, PALETTE.woodLight);
+          px(ctx, cx + 2, cy + 23, 40, 3, PALETTE.woodDark);
+          // Retro CRT monitor with live blinking code lines
+          px(ctx, cx + 10, cy - 2, 24, 17, PALETTE.outline);
+          px(ctx, cx + 12, cy, 20, 13, PALETTE.creamShade);
+          px(ctx, cx + 14, cy + 2, 16, 9, "#112233");
+          px(ctx, cx + 15, cy + 4, 9, 1, "#64D98B");
+          px(ctx, cx + 15, cy + 6, 12, 1, "#69B7D8");
+          if (Math.sin(tick * 5) > 0) px(ctx, cx + 15, cy + 8, 5, 1, PALETTE.yellow);
+          // Keyboard & mouse
+          px(ctx, cx + 12, cy + 17, 16, 4, PALETTE.cream);
+          px(ctx, cx + 31, cy + 18, 4, 3, PALETTE.stoneLight);
         },
       });
+      // Bottom-right tall wooden bookshelf packed with colorful spines & mini trophy
       drawables.push({
-        y: 12 * INT_TILE,
+        y: 178,
         draw: () => {
-          const cx = 17.5 * INT_TILE;
-          const cy = 10.7 * INT_TILE;
-          px(ctx, cx, cy, 22, 20, PALETTE.outline);
-          px(ctx, cx + 2, cy + 2, 18, 16, PALETTE.wood);
-          px(ctx, cx + 4, cy + 4, 14, 12, PALETTE.woodLight);
-          px(ctx, cx + 4, cy + 9, 14, 2, PALETTE.woodDark);
-          px(ctx, cx + 10, cy + 4, 2, 12, PALETTE.woodDark);
+          const bx = 250;
+          const by = 142;
+          ctx.fillStyle = "rgba(16,25,40,0.34)";
+          ctx.fillRect(bx + 2, by + 33, 44, 5);
+          px(ctx, bx, by, 46, 36, PALETTE.outline);
+          px(ctx, bx + 2, by + 2, 42, 32, PALETTE.woodDark);
+          const bookColors = ["#E58B50", "#69B7D8", "#8C72BC", "#64A85C", "#F5D16B", "#D95757"];
+          [4, 14, 24].forEach((ry, row) => {
+            px(ctx, bx + 3, by + ry + 7, 40, 2, PALETTE.woodLight);
+            for (let i = 0; i < 8; i++) {
+              const bh = 5 + ((i + row) % 2);
+              px(ctx, bx + 4 + i * 5, by + ry + (7 - bh), 4, bh, bookColors[(i + row * 2) % bookColors.length]);
+            }
+          });
         },
       });
+      // Central oak worktable with open sketchbook, brass lamp & steaming coffee mug
       drawables.push({
-        y: 8.6 * INT_TILE,
+        y: 140,
         draw: () => {
-          const bx = 8.2 * INT_TILE;
-          const by = 6.8 * INT_TILE;
-          px(ctx, bx, by, 58, 29, PALETTE.outline);
-          px(ctx, bx + 2, by + 2, 54, 21, PALETTE.woodLight);
-          px(ctx, bx + 2, by + 23, 54, 4, PALETTE.woodDark);
-          px(ctx, bx + 10, by + 5, 22, 13, PALETTE.sky);
-          px(ctx, bx + 12, by + 7, 18, 9, PALETTE.skyLight);
-          px(ctx, bx + 40, by + 6, 6, 7, PALETTE.outline);
-          px(ctx, bx + 41, by + 7, 4, 5, PALETTE.cream);
+          const tx = 132;
+          const ty = 112;
+          ctx.fillStyle = "rgba(16,25,40,0.32)";
+          ctx.fillRect(tx + 2, ty + 25, 54, 6);
+          px(ctx, tx, ty, 56, 28, PALETTE.outline);
+          px(ctx, tx + 2, ty + 2, 52, 20, PALETTE.woodLight);
+          px(ctx, tx + 2, ty + 22, 52, 4, PALETTE.woodDark);
+          // Open sketchbook / blueprint
+          px(ctx, tx + 10, ty + 5, 22, 13, PALETTE.cream);
+          px(ctx, tx + 20, ty + 5, 2, 13, PALETTE.creamShade);
+          px(ctx, tx + 12, ty + 8, 6, 1, PALETTE.sky);
+          px(ctx, tx + 24, ty + 8, 6, 1, PALETTE.orange);
+          px(ctx, tx + 24, ty + 11, 5, 1, PALETTE.purple);
+          // Steaming mug
+          px(ctx, tx + 40, ty + 6, 6, 7, PALETTE.outline);
+          px(ctx, tx + 41, ty + 7, 4, 5, PALETTE.cream);
           const st = Math.floor(tick * 3) % 3;
-          ctx.fillStyle = "rgba(245,234,205,0.68)";
-          ctx.fillRect(bx + 42, by + 2 - st * 2, 1, 2);
-          ctx.fillRect(bx + 44, by + 1 - st * 2, 1, 2);
+          ctx.fillStyle = "rgba(245,234,205,0.72)";
+          ctx.fillRect(tx + 42, ty + 2 - st * 2, 1, 2);
+          ctx.fillRect(tx + 44, ty + 1 - st * 2, 1, 2);
         },
       });
     }
@@ -650,28 +721,30 @@ export class InteriorRoom {
     }
 
     if (!reducedMotion) {
-      // Slanting warm HD-2D window light shafts pouring diagonally across the floor
-      ctx.save();
-      ctx.fillStyle = "rgba(255, 240, 188, 0.09)";
-      [78, width - 102].forEach((wx) => {
-        ctx.beginPath();
-        ctx.moveTo(wx, 44);
-        ctx.lineTo(wx + 24, 44);
-        ctx.lineTo(wx + 48, 126);
-        ctx.lineTo(wx + 12, 126);
-        ctx.closePath();
-        ctx.fill();
-      });
-      // Dancing warm fireplace glow illuminating center rug & cats
-      const fg = 0.09 + Math.sin(tick * 7.2) * 0.035;
-      const fx = Math.round(width / 2);
-      const grad = ctx.createRadialGradient(fx, 56, 4, fx, 78, 86);
-      grad.addColorStop(0, `rgba(255, 182, 92, ${(fg * 2.1).toFixed(2)})`);
-      grad.addColorStop(0.55, `rgba(255, 138, 62, ${fg.toFixed(2)})`);
-      grad.addColorStop(1, "rgba(255, 138, 62, 0)");
-      ctx.fillStyle = grad;
-      ctx.fillRect(fx - 90, 20, 180, 150);
-      ctx.restore();
+      if (id !== "forge") {
+        // Slanting warm HD-2D window light shafts pouring diagonally across the floor
+        ctx.save();
+        ctx.fillStyle = "rgba(255, 240, 188, 0.09)";
+        [78, width - 102].forEach((wx) => {
+          ctx.beginPath();
+          ctx.moveTo(wx, 44);
+          ctx.lineTo(wx + 24, 44);
+          ctx.lineTo(wx + 48, 126);
+          ctx.lineTo(wx + 12, 126);
+          ctx.closePath();
+          ctx.fill();
+        });
+        // Dancing warm fireplace glow illuminating center rug & cats
+        const fg = 0.09 + Math.sin(tick * 7.2) * 0.035;
+        const fx = Math.round(width / 2);
+        const grad = ctx.createRadialGradient(fx, 56, 4, fx, 78, 86);
+        grad.addColorStop(0, `rgba(255, 182, 92, ${(fg * 2.1).toFixed(2)})`);
+        grad.addColorStop(0.55, `rgba(255, 138, 62, ${fg.toFixed(2)})`);
+        grad.addColorStop(1, "rgba(255, 138, 62, 0)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(fx - 90, 20, 180, 150);
+        ctx.restore();
+      }
 
       for (const e of embers) {
         const ey = ((e.y - tick * e.speed + height) % (height - 40)) + 28;
@@ -682,7 +755,7 @@ export class InteriorRoom {
     }
 
     if (nearby) {
-      const text = nearby.type === "exit" ? "[E] EXIT" : `[E] ${nearby.label}`;
+      const text = nearby.type === "exit" ? actLabel("EXIT") : actLabel(nearby.label);
       ctx.font = 'bold 5px "Press Start 2P", monospace';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -701,6 +774,110 @@ export class InteriorRoom {
   drawStation(ctx, s, tick, isHovered, isInspected) {
     const { x, y, w, h, kind, accent, label } = s;
     const pulse = Math.sin(tick * 4 + x * 0.1) > 0 ? 1 : 0;
+
+    // Bespoke framed 16-bit gallery painting renderer for Creative Forge
+    if (kind === "painting") {
+      const fCol = isHovered ? PALETTE.yellow : s.frame || PALETTE.wood;
+      const fHi = isHovered ? "#FFF6C2" : s.frameHi || PALETTE.yellow;
+
+      // Drop shadow against gallery wall
+      ctx.fillStyle = "rgba(10, 16, 28, 0.45)";
+      ctx.fillRect(x + 2, y + 3, w, h);
+
+      // Ornate carved frame + mat
+      px(ctx, x, y, w, h, PALETTE.outline);
+      px(ctx, x + 2, y + 2, w - 4, h - 4, fCol);
+      px(ctx, x + 2, y + 2, w - 4, 2, fHi);
+      px(ctx, x + 2, y + 2, 2, h - 4, fHi);
+      px(ctx, x + 4, y + 4, w - 8, h - 8, "#EFE4CC"); // gallery mat
+      const ax = x + 6;
+      const ay = y + 6;
+      const aw = w - 12;
+      const ah = h - 12;
+      px(ctx, ax, ay, aw, ah, "#121E33"); // canvas background
+
+      if (s.id === "meshpay") {
+        // Secure payment terminal + glowing shield lock + connected transaction nodes
+        px(ctx, ax + 3, ay + 4, 14, 16, PALETTE.outline);
+        px(ctx, ax + 4, ay + 5, 12, 14, "#2B466B");
+        px(ctx, ax + 6, ay + 7, 8, 6, pulse ? "#F5D16B" : "#E58B50");
+        // Shield padlock dot
+        px(ctx, ax + 9, ay + 9, 2, 2, PALETTE.outline);
+        // Connected transaction network nodes + pulsing packet
+        const nodes = [[ax + 24, ay + 6], [ax + 32, ay + 12], [ax + 24, ay + 18]];
+        ctx.fillStyle = "#E58B50";
+        nodes.forEach(([nx, ny]) => {
+          px(ctx, ax + 17, ay + 11, nx - (ax + 17), 1, "rgba(229,139,80,0.65)");
+          px(ctx, nx, ny, 4, 4, PALETTE.yellow);
+        });
+        const pxDot = ax + 17 + Math.round(((tick * 16) % 14));
+        px(ctx, pxDot, ay + 11, 2, 2, "#FFFFFF");
+      } else if (s.id === "vortex") {
+        // Retro computer + interconnected P2P file-transfer nodes
+        px(ctx, ax + 4, ay + 5, 15, 12, PALETTE.creamShade);
+        px(ctx, ax + 6, ay + 7, 11, 8, "#0F2438");
+        px(ctx, ax + 8, ay + 9, 7, 1, "#69E4FF");
+        px(ctx, ax + 8, ay + 11, 5, 1, "#64D98B");
+        px(ctx, ax + 9, ay + 17, 5, 3, PALETTE.stone);
+        // Interconnected P2P mesh
+        px(ctx, ax + 22, ay + 10, 12, 1, "#69B7D8");
+        px(ctx, ax + 27, ay + 4, 1, 14, "#69B7D8");
+        px(ctx, ax + 25, ay + 3, 5, 5, pulse ? "#B9E4F2" : "#69B7D8");
+        px(ctx, ax + 31, ay + 9, 5, 5, "#64A85C");
+        px(ctx, ax + 25, ay + 15, 5, 5, "#F5D16B");
+      } else if (s.id === "nexora") {
+        // Computer displaying timed exam & rising performance analytics
+        px(ctx, ax + 3, ay + 3, aw - 6, ah - 6, "#1B1633");
+        px(ctx, ax + 6, ay + 6, 10, 12, "#F5EACD");
+        px(ctx, ax + 8, ay + 8, 6, 1, "#533E7A");
+        px(ctx, ax + 8, ay + 11, 5, 1, "#533E7A");
+        px(ctx, ax + 8, ay + 14, 4, 1, "#64A85C");
+        // Rising analytics bars
+        const bH = pulse ? 1 : 0;
+        px(ctx, ax + 19, ay + 14, 4, 5, "#8C72BC");
+        px(ctx, ax + 24, ay + 10 - bH, 4, 9 + bH, "#69B7D8");
+        px(ctx, ax + 29, ay + 6 + bH, 4, 13 - bH, "#F5D16B");
+        px(ctx, ax + 18, ay + 19, 17, 1, "#F5EACD");
+      } else if (s.id === "lumora") {
+        // Magical digital research library with books, floating pages & sparkles
+        px(ctx, ax, ay, aw, ah, "#122921");
+        // Mini bookshelves
+        px(ctx, ax + 3, ay + 3, 9, 18, "#4E3022");
+        px(ctx, ax + 4, ay + 5, 3, 5, "#E58B50");
+        px(ctx, ax + 8, ay + 5, 3, 5, "#69B7D8");
+        px(ctx, ax + 4, ay + 12, 3, 5, "#F5D16B");
+        px(ctx, ax + 8, ay + 12, 3, 5, "#8C72BC");
+        // Glowing central open knowledge book
+        const bob = Math.sin(tick * 3.5) > 0 ? -1 : 0;
+        px(ctx, ax + 17, ay + 11 + bob, 14, 9, "#F5EACD");
+        px(ctx, ax + 23, ay + 11 + bob, 2, 9, "#315C43");
+        px(ctx, ax + 19, ay + 14 + bob, 3, 1, "#315C43");
+        px(ctx, ax + 26, ay + 14 + bob, 3, 1, "#315C43");
+        // Floating magical citation sparkles
+        px(ctx, ax + 23, ay + 5 + bob, 2, 2, pulse ? "#FFF8D8" : "#64D98B");
+        px(ctx, ax + 18, ay + 6 - bob, 1, 1, "#69E4FF");
+        px(ctx, ax + 30, ay + 7 - bob, 1, 1, "#F5D16B");
+      }
+
+      if (isHovered) {
+        ctx.strokeStyle = PALETTE.yellow;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
+      }
+
+      // Readable brass nameplate plaque centered below the frame
+      ctx.font = 'bold 4.5px "Press Start 2P", monospace';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const sw = Math.max(38, label.length * 4.8 + 8);
+      const sx = Math.round(x + w / 2 - sw / 2);
+      const sy = Math.round(y + h + 1);
+      px(ctx, sx, sy, sw, 8, PALETTE.outline);
+      px(ctx, sx + 1, sy + 1, sw - 2, 6, isInspected ? "#315C43" : PALETTE.navy);
+      ctx.fillStyle = isInspected ? "#BDF2B0" : accent;
+      ctx.fillText(label, Math.round(x + w / 2), sy + 4.5);
+      return;
+    }
 
     ctx.fillStyle = "rgba(16, 25, 40, 0.34)";
     ctx.fillRect(x + 2, y + h - 3, w - 2, 7);
@@ -735,6 +912,51 @@ export class InteriorRoom {
       px(ctx, x + 29, y + 1, 16, 14, "#241E38");
       px(ctx, x + 31, y + 4, 12, 2, PALETTE.cream);
       px(ctx, x + 31, y + 8, 9, 2, accent);
+    } else if (kind === "study") {
+      // Story Museum laptop workstation
+      px(ctx, x + 10, y - 1, w - 20, 14, PALETTE.outline);
+      px(ctx, x + 12, y + 1, w - 24, 10, "#15253D");
+      px(ctx, x + 14, y + 3, 12, 1, "#69E4FF");
+      px(ctx, x + 14, y + 6, 16, 1, "#F5D16B");
+      px(ctx, x + 8, y + 12, w - 16, 4, PALETTE.stoneLight);
+    } else if (kind === "bookshelf") {
+      // Framed IEM diploma scroll + stacked books
+      px(ctx, x + 8, y - 2, 18, 15, PALETTE.outline);
+      px(ctx, x + 10, y, 14, 11, PALETTE.cream);
+      px(ctx, x + 12, y + 3, 10, 1, PALETTE.woodDark);
+      px(ctx, x + 12, y + 6, 8, 1, PALETTE.woodDark);
+      px(ctx, x + 19, y + 8, 3, 3, PALETTE.red);
+      px(ctx, x + 29, y + 1, 12, 12, PALETTE.woodDark);
+      px(ctx, x + 30, y + 2, 3, 10, "#E58B50");
+      px(ctx, x + 34, y + 3, 3, 9, "#69B7D8");
+      px(ctx, x + 38, y + 2, 2, 10, "#64A85C");
+    } else if (kind === "chest") {
+      // RPG Creative Toolkit Treasure Chest (opens once inspected!)
+      const open = isInspected;
+      px(ctx, x + 10, y + (open ? -2 : 2), w - 20, 16, PALETTE.outline);
+      px(ctx, x + 12, y + (open ? 0 : 4), w - 24, 12, open ? "#1B2E47" : "#8B5232");
+      px(ctx, x + 12, y + 8, w - 24, 2, PALETTE.yellow);
+      px(ctx, x + w / 2 - 2, y + 7, 4, 4, PALETTE.yellow);
+      if (open) px(ctx, x + 18, y + 3, w - 36, 4, accent);
+    } else if (kind === "mailbox") {
+      // Tiny Post Office classic mailbox with red fluttering flag
+      px(ctx, x + w / 2 - 2, y + 10, 4, 12, PALETTE.woodDark);
+      px(ctx, x + 10, y - 1, w - 20, 14, PALETTE.outline);
+      px(ctx, x + 12, y + 1, w - 24, 10, "#356FA8");
+      px(ctx, x + 12, y + 1, w - 24, 3, "#69B7D8");
+      px(ctx, x + w - 12, y - 3 + pulse, 4, 6, PALETTE.red);
+    } else if (kind === "postpc") {
+      // Contact desk monitor for GitHub & LinkedIn
+      px(ctx, x + 10, y - 2, w - 20, 16, PALETTE.outline);
+      px(ctx, x + 12, y, w - 24, 12, "#13233A");
+      px(ctx, x + 15, y + 3, 14, 2, "#69E4FF");
+      px(ctx, x + 15, y + 7, 10, 2, "#F5D16B");
+    } else if (kind === "envelope") {
+      // Oversized sealed golden letter envelope for collaboration messages
+      px(ctx, x + 9, y + 1, w - 18, 15, PALETTE.outline);
+      px(ctx, x + 11, y + 3, w - 22, 11, PALETTE.cream);
+      px(ctx, x + 11, y + 3, w - 22, 2, "#DFD0AC");
+      px(ctx, x + w / 2 - 3, y + 6, 6, 5, PALETTE.red);
     } else if (kind === "ai") {
       px(ctx, x + 5, y - 1, 22, 18, PALETTE.outline);
       px(ctx, x + 7, y + 1, 18, 14, "#173326");

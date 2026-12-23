@@ -213,7 +213,8 @@ export class OverworldNPCs {
         px(ctx, bx - 19, by - 5, 38, 10, PALETTE.outline);
         px(ctx, bx - 18, by - 4, 36, 8, PALETTE.cream);
         ctx.fillStyle = PALETTE.outline;
-        ctx.fillText(isPet ? "[E] PET" : "[E] TALK", bx, by + 0.5);
+        const isTouch = typeof window !== "undefined" && (Boolean(window.matchMedia?.("(pointer: coarse)")?.matches) || window.innerWidth <= 768);
+        ctx.fillText(isTouch ? (isPet ? "TAP: PET" : "TAP: TALK") : (isPet ? "[E] PET" : "[E] TALK"), bx, by + 0.5);
       }
     }
   }

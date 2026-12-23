@@ -10,9 +10,11 @@ export const TIME_MODES = [
   { id: "day", label: "☀ DAY" },
   { id: "dusk", label: "DUSK" },
   { id: "night", label: "☾ NIGHT" },
+  { id: "auto", label: "AUTO TIME" },
 ];
 
-export const WEATHER_MODES = ["CLEAR", "LEAVES", "RAIN"];
+export const WEATHER_MODES = ["CLEAR", "LEAVES", "RAIN", "SNOW", "AUTO"];
+const AUTO_WEATHER_CYCLE = ["CLEAR", "LEAVES", "RAIN", "SNOW"];
 
 export class Atmosphere {
   constructor() {
@@ -21,6 +23,17 @@ export class Atmosphere {
     this.duskMix = 0;
     this.nightMix = 0;
     this.rainMix = 0;
+    this.snowMix = 0;
+    this.autoWeatherTimer = 0;
+    this.autoWeatherIdx = 0;
+
+    this.flakes = Array.from({ length: 82 }, (_, i) => ({
+      x: (i * 29) % WORLD_W,
+      y: (i * 19) % WORLD_H,
+      size: i % 5 === 0 ? 2 : 1,
+      speed: 22 + (i % 4) * 10,
+      phase: i * 0.85,
+    }));
 
     // Storm thunder & lightning state
     this.lightningFlash = 0;
@@ -80,6 +93,21 @@ export class Atmosphere {
   get timeMode() { return TIME_MODES[this.timeIdx]; }
   get weatherMode() { return WEATHER_MODES[this.weatherIdx]; }
 
+  // Effective time resolved from real local clock when set to AUTO TIME
+  get effectiveTimeId() {
+    if (this.timeMode.id !== "auto") return this.timeMode.id;
+    const hr = new Date().getHours();
+    if (hr >= 6 && hr < 17) return "day";
+    if (hr >= 17 && hr < 20) return "dusk";
+    return "night";
+  }
+
+  // Effective weather resolved organically when set to AUTO
+  get effectiveWeather() {
+    if (this.weatherMode !== "AUTO") return this.weatherMode;
+    return AUTO_WEATHER_CYCLE[this.autoWeatherIdx];
+  }
+
   cycleTime() {
     this.timeIdx = (this.timeIdx + 1) % TIME_MODES.length;
     return this.timeMode;
@@ -109,16 +137,28 @@ export class Atmosphere {
   }
 
   update(dt, onThunder = null) {
-    const targetDusk = this.timeMode.id === "dusk" ? 1 : 0;
-    const targetNight = this.timeMode.id === "night" ? 1 : 0;
-    const targetRain = this.weatherMode === "RAIN" ? 1 : 0;
+    if (this.weatherMode === "AUTO") {
+      this.autoWeatherTimer += dt;
+      if (this.autoWeatherTimer >= 35) {
+        this.autoWeatherTimer = 0;
+        this.autoWeatherIdx = (this.autoWeatherIdx + 1) % AUTO_WEATHER_CYCLE.length;
+      }
+    }
+    const effTime = this.effectiveTimeId;
+    const effWx = this.effectiveWeather;
+    const targetDusk = effTime === "dusk" ? 1 : 0;
+    const targetNight = effTime === "night" ? 1 : 0;
+    const targetRain = effWx === "RAIN" ? 1 : 0;
+    const targetSnow = effWx === "SNOW" ? 1 : 0;
     const rate = 1 - Math.exp(-dt * 4.5);
     this.duskMix += (targetDusk - this.duskMix) * rate;
     this.nightMix += (targetNight - this.nightMix) * rate;
     this.rainMix += (targetRain - this.rainMix) * rate;
+    this.snowMix += (targetSnow - this.snowMix) * rate;
     if (Math.abs(targetDusk - this.duskMix) < 0.004) this.duskMix = targetDusk;
     if (Math.abs(targetNight - this.nightMix) < 0.004) this.nightMix = targetNight;
     if (Math.abs(targetRain - this.rainMix) < 0.004) this.rainMix = targetRain;
+    if (Math.abs(targetSnow - this.snowMix) < 0.004) this.snowMix = targetSnow;
 
     if (this.lightningFlash > 0) this.lightningFlash = Math.max(0, this.lightningFlash - dt * 2.8);
     if (this.boltTimer > 0) this.boltTimer = Math.max(0, this.boltTimer - dt);
@@ -130,7 +170,7 @@ export class Atmosphere {
       }
     }
 
-    if (this.weatherMode === "RAIN") {
+    if (effWx === "RAIN") {
       for (const d of this.drops) {
         d.x -= d.speed * 0.28 * dt;
         d.y += d.speed * dt;
@@ -148,7 +188,16 @@ export class Atmosphere {
     } else {
       this.thunderCooldown = 1.6;
     }
-    if (this.weatherMode === "LEAVES" || this.duskMix > 0.05) {
+    if (effWx === "SNOW") {
+      for (const f of this.flakes) {
+        f.y += f.speed * dt;
+        f.x += Math.sin(f.phase + f.y * 0.05) * 8 * dt;
+        if (f.y > WORLD_H) { f.y = -4; f.x = (f.x + 67) % WORLD_W; }
+        if (f.x > WORLD_W) f.x = 0;
+        if (f.x < 0) f.x = WORLD_W;
+      }
+    }
+    if (effWx === "LEAVES" || this.duskMix > 0.05) {
       for (const l of this.leaves) {
         l.x += 11 * dt;
         l.y += l.speed * dt;
@@ -183,10 +232,26 @@ export class Atmosphere {
 
   renderFootprints(ctx) {
     for (const f of this.footprints) {
-      const a = Math.max(0, 1 - f.life / f.maxLife) * 0.22;
-      ctx.fillStyle = `rgba(78, 48, 34, ${a.toFixed(2)})`;
-      ctx.fillRect(f.x - 2, f.y - 1, 2, 1);
-      ctx.fillRect(f.x + 1, f.y, 2, 1);
+      const t = f.life / f.maxLife;
+      const a = Math.max(0, 1 - t);
+      if (this.snowMix > 0.25) {
+        // Crisp recessed blue-grey footprints in snow
+        ctx.fillStyle = `rgba(148, 178, 210, ${(a * 0.65).toFixed(2)})`;
+        ctx.fillRect(f.x - 2, f.y - 1, 2, 2);
+        ctx.fillRect(f.x + 1, f.y, 2, 2);
+      } else if (this.rainMix > 0.25) {
+        // Tiny expanding puddle splash ring on wet roads
+        const r = Math.round(2 + t * 7);
+        ctx.strokeStyle = `rgba(195, 232, 255, ${(a * 0.55).toFixed(2)})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(f.x, f.y, r, Math.max(1, Math.round(r * 0.45)), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = `rgba(78, 48, 34, ${(a * 0.22).toFixed(2)})`;
+        ctx.fillRect(f.x - 2, f.y - 1, 2, 1);
+        ctx.fillRect(f.x + 1, f.y, 2, 1);
+      }
     }
   }
 
@@ -606,7 +671,8 @@ export class Atmosphere {
     }
 
     // 5. Heavy slanted thunderstorm rain, splashes & lightning bolt
-    if (!isInterior && this.weatherMode === "RAIN") {
+    const effWx = this.effectiveWeather;
+    if (!isInterior && effWx === "RAIN") {
       ctx.fillStyle = "rgba(185, 228, 248, 0.68)";
       for (const d of this.drops) {
         ctx.fillRect(Math.round(d.x), Math.round(d.y), 1, d.len);
@@ -639,8 +705,17 @@ export class Atmosphere {
         ctx.fillStyle = `rgba(220, 238, 255, ${(this.lightningFlash * 0.42).toFixed(3)})`;
         ctx.fillRect(0, 0, w, h);
       }
-    } else if (!isInterior && (this.weatherMode === "LEAVES" || dm > 0.05)) {
-      const leafAlpha = this.weatherMode === "LEAVES" ? 0.92 : dm * 0.82;
+    } else if (!isInterior && effWx === "SNOW") {
+      // Subtle crisp winter frost tint + drifting pixel snowfall
+      ctx.fillStyle = `rgba(210, 234, 255, ${(0.12 * this.snowMix).toFixed(3)})`;
+      ctx.fillRect(0, 0, w, h);
+      for (const f of this.flakes) {
+        const alpha = (0.68 + Math.sin(tick * 2 + f.phase) * 0.24) * Math.max(0.2, this.snowMix);
+        ctx.fillStyle = `rgba(248, 252, 255, ${alpha.toFixed(2)})`;
+        ctx.fillRect(Math.round(f.x), Math.round(f.y), f.size, f.size);
+      }
+    } else if (!isInterior && (effWx === "LEAVES" || dm > 0.05)) {
+      const leafAlpha = effWx === "LEAVES" ? 0.92 : dm * 0.82;
       for (const l of this.leaves) {
         const ox = Math.sin(tick * 2.1 + l.phase) * 5;
         ctx.save();
@@ -649,6 +724,15 @@ export class Atmosphere {
         ctx.fillRect(Math.round(l.x + ox), Math.round(l.y), 2, 2);
         ctx.restore();
       }
+    }
+
+    // 6. Subtle soft edge vignette framing the village center cleanly
+    if (!isInterior) {
+      const vig = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.34, w / 2, h / 2, Math.max(w, h) * 0.72);
+      vig.addColorStop(0, "rgba(10, 16, 28, 0)");
+      vig.addColorStop(1, "rgba(10, 16, 28, 0.26)");
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, w, h);
     }
   }
 }

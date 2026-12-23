@@ -2543,6 +2543,101 @@ a:focus-visible {
   }
 }
 
+.touch-actions-right {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.touch-jump-btn {
+  width: 50px;
+  height: 50px;
+  background: rgba(29, 48, 79, 0.9);
+  color: var(--yellow);
+  border: 3px solid var(--navy-deep);
+  box-shadow: 0 3px 0 0 var(--navy-deep);
+  font-family: var(--font-pixel);
+  font-size: 7px;
+  touch-action: manipulation;
+}
+
+.touch-jump-btn:active {
+  background: var(--yellow);
+  color: var(--navy-deep);
+  transform: translateY(2px);
+}
+
+.rotate-tip {
+  display: none;
+  position: fixed;
+  top: calc(54px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 36;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font-family: var(--font-pixel);
+  font-size: 6px;
+  color: var(--yellow);
+  white-space: nowrap;
+}
+
+.rotate-tip[hidden] { display: none !important; }
+.rotate-tip button {
+  background: transparent;
+  border: 0;
+  color: var(--cream);
+  font-size: 11px;
+  padding: 0 2px;
+}
+
+@media (max-width: 640px) and (orientation: portrait) {
+  .rotate-tip { display: flex; }
+}
+
+@media (max-width: 640px) {
+  /* Bottom-sheet style RPG modals on narrow phones */
+  .rpg-modal {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100vw;
+    max-height: 86dvh;
+    transform: translateY(28px);
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+  }
+  .rpg-modal.is-open {
+    transform: translateY(0);
+  }
+  .modal-body {
+    -webkit-overflow-scrolling: touch;
+  }
+  .mobile-env-row {
+    display: flex;
+    gap: 6px;
+    padding: 6px;
+    border-bottom: 2px solid rgba(245, 209, 107, 0.2);
+  }
+  .mobile-env-row button {
+    flex: 1;
+    padding: 7px 6px;
+    background: #233857;
+    color: var(--yellow);
+    border: 2px solid var(--navy-deep);
+    font-family: var(--font-pixel);
+    font-size: 6px;
+  }
+}
+
+@media (min-width: 641px) {
+  .mobile-env-row { display: none; }
+}
+
 @media print {
   body,
   html {

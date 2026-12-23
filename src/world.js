@@ -11,7 +11,7 @@ import {
   drawPlayerArrow,
   drawTree,
   drawWorldPrompt,
-} from "./sprites.js?v=2";
+} from "./sprites.js?v=6";
 
 export const TILE = 16;
 export const MAP_COLS = 40;
@@ -317,7 +317,7 @@ export class GameWorld {
     return null;
   }
 
-  renderGround(ctx, tick, reducedMotion) {
+  renderGround(ctx, tick, reducedMotion, snowMix = 0, rainMix = 0) {
     const waterFrame = reducedMotion ? 0 : Math.floor(tick * 2.5) % 4;
     for (let y = 0; y < MAP_ROWS; y++) {
       for (let x = 0; x < MAP_COLS; x++) {
@@ -369,6 +369,38 @@ export class GameWorld {
             ctx.fillStyle = "#FFE5B4";
             ctx.fillRect(px + 5, py + 11, 1, 1);
           }
+
+          // Crisp snowy white ground layer with pixel snowdrifts & ice sparkles during SNOW mode
+          if (snowMix > 0.01) {
+            ctx.save();
+            ctx.globalAlpha = Math.min(1, snowMix);
+            ctx.fillStyle = patch > 0.35 ? "#F6FAFF" : patch < -0.32 ? "#DAE7F5" : "#EBF3FC";
+            ctx.fillRect(px, py, TILE, TILE);
+            // Soft pixel snowdrift ridge
+            if (h > 0.52) {
+              ctx.fillStyle = "#FFFFFF";
+              ctx.fillRect(px + 2, py + 3, 6, 2);
+              ctx.fillRect(px + 3, py + 2, 4, 1);
+              ctx.fillStyle = "#C3D6EB";
+              ctx.fillRect(px + 2, py + 5, 6, 1);
+            } else if (h < 0.28) {
+              ctx.fillStyle = "#CFE0F2";
+              ctx.fillRect(px + 7, py + 10, 5, 2);
+              ctx.fillRect(px + 3, py + 6, 3, 1);
+            }
+            // Subtle ice-crystal sparkle dots
+            if (h > 0.78) {
+              ctx.fillStyle = "#FFFFFF";
+              ctx.fillRect(px + 11, py + 4, 1, 1);
+              ctx.fillRect(px + 4, py + 12, 1, 1);
+            }
+            // Tiny blue-tinted shadow speckle for textured depth
+            if (h > 0.38 && h <= 0.52) {
+              ctx.fillStyle = "#BFD3E8";
+              ctx.fillRect(px + 10, py + 9, 2, 1);
+            }
+            ctx.restore();
+          }
         } else if (t === 1) {
           // Layered warm flagstone / cobblestone road with subtle mortar seams
           ctx.fillStyle = "#C9A978";
@@ -393,9 +425,9 @@ export class GameWorld {
 
           // Natural curbing & grass tuft edge framing
           if (y > 0 && this.tiles[y - 1][x] === 0) {
-            ctx.fillStyle = "#8C6F47";
+            ctx.fillStyle = snowMix > 0.2 ? "#C8DAEE" : "#8C6F47";
             ctx.fillRect(px, py, TILE, 1);
-            ctx.fillStyle = "#7DC268";
+            ctx.fillStyle = snowMix > 0.2 ? "#FFFFFF" : "#7DC268";
             ctx.fillRect(px + (x % 3) * 4 + 1, py, 3, 1);
           }
           if (y < MAP_ROWS - 1 && this.tiles[y + 1][x] === 0) {
@@ -411,8 +443,21 @@ export class GameWorld {
             ctx.fillRect(px, py, 1, TILE);
           }
           if (x < MAP_COLS - 1 && this.tiles[y][x + 1] === 0) {
-            ctx.fillStyle = "#8C6F47";
+            ctx.fillStyle = snowMix > 0.2 ? "#C8DAEE" : "#8C6F47";
             ctx.fillRect(px + TILE - 1, py, 1, TILE);
+          }
+
+          // Wet cobblestone specular reflections during RAIN mode
+          if (rainMix > 0.05) {
+            ctx.save();
+            ctx.globalAlpha = Math.min(0.45, rainMix * 0.42);
+            ctx.fillStyle = "#5B8FB8";
+            ctx.fillRect(px + 2, py + 2, 5, 2);
+            if (h > 0.55) {
+              ctx.fillStyle = "#B9E4F2";
+              ctx.fillRect(px + 9, py + 10, 4, 1);
+            }
+            ctx.restore();
           }
         } else if (t === 3) {
           // Decorative patterned central town square flagstones
@@ -458,13 +503,30 @@ export class GameWorld {
               ctx.fillRect(px + 6, py + TILE - 2, 5, 1);
             }
           }
+          // Frozen pale-blue ice sheen & diagonal specular shine lines during SNOW mode
+          if (snowMix > 0.05) {
+            ctx.save();
+            ctx.globalAlpha = Math.min(0.82, snowMix * 0.85);
+            ctx.fillStyle = "#CFE9FA";
+            ctx.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
+            ctx.fillStyle = "#FFFFFF";
+            if ((x + y) % 2 === 0) {
+              ctx.fillRect(px + 3, py + 3, 2, 2);
+              ctx.fillRect(px + 5, py + 5, 2, 2);
+              ctx.fillRect(px + 7, py + 7, 2, 2);
+            } else {
+              ctx.fillRect(px + 10, py + 4, 3, 1);
+              ctx.fillRect(px + 4, py + 11, 4, 1);
+            }
+            ctx.restore();
+          }
         }
       }
     }
   }
 
-  render(ctx, player, tick, hoveredLocId, nearbyLoc, visitedSet, reducedMotion, timeId = "day") {
-    this.renderGround(ctx, tick, reducedMotion);
+  render(ctx, player, tick, hoveredLocId, nearbyLoc, visitedSet, reducedMotion, timeId = "day", snowMix = 0, rainMix = 0) {
+    this.renderGround(ctx, tick, reducedMotion, snowMix, rainMix);
 
     // Floating pond lily pads & tiny blooming lotus
     for (const lp of this.lilyPads) {
@@ -480,6 +542,13 @@ export class GameWorld {
       if (lp.x > 19 * TILE && lp.x < 20 * TILE) {
         ctx.fillStyle = "#F5A8B8";
         ctx.fillRect(lx + 2, ly, 2, 2);
+      }
+      if (snowMix > 0.25) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.85, snowMix);
+        ctx.fillStyle = "#EBF6FF";
+        ctx.fillRect(lx + 1, ly, 5, 1);
+        ctx.restore();
       }
     }
 
@@ -527,11 +596,11 @@ export class GameWorld {
       const dist = Math.hypot(player.x - gx, player.y - gy);
       const push = dist < 18 ? (player.x < gx ? 2 : -2) : 0;
       const sway = reducedMotion ? 0 : Math.round(Math.sin(tick * 2.6 + tx + ty) * 1.1) + push;
-      ctx.fillStyle = "#2E6A3A";
+      ctx.fillStyle = snowMix > 0.4 ? "#BFD3E8" : "#2E6A3A";
       ctx.fillRect(gx, gy, 1, 4);
       ctx.fillRect(gx + 3, gy - 1, 1, 5);
       ctx.fillRect(gx + 6, gy + 1, 1, 3);
-      ctx.fillStyle = "#7DC268";
+      ctx.fillStyle = snowMix > 0.4 ? "#FFFFFF" : "#7DC268";
       ctx.fillRect(gx + sway, gy - 1, 1, 2);
       ctx.fillRect(gx + 3 + sway, gy - 2, 1, 2);
       ctx.fillRect(gx + 6 + sway, gy, 1, 2);
@@ -584,14 +653,14 @@ export class GameWorld {
     for (const t of this.trees) {
       drawables.push({
         y: t.y + 28,
-        draw: () => drawTree(ctx, t.x, t.y, t.variant),
+        draw: () => drawTree(ctx, t.x, t.y, t.variant, reducedMotion ? 0 : tick, snowMix),
       });
     }
 
     for (const b of this.bushes) {
       drawables.push({
         y: b.y + 12,
-        draw: () => drawBush(ctx, b.x, b.y),
+        draw: () => drawBush(ctx, b.x, b.y, snowMix),
       });
     }
 
@@ -617,7 +686,9 @@ export class GameWorld {
             TILE,
             tick,
             hoveredLocId === loc.id,
-            visitedSet.has(loc.id)
+            visitedSet.has(loc.id),
+            snowMix,
+            timeId
           ),
       });
     }
@@ -644,6 +715,46 @@ export class GameWorld {
 
     drawables.sort((a, b) => a.y - b.y);
     for (const d of drawables) d.draw();
+
+    // Warm golden-amber lantern ground halos during DUSK golden hour
+    if (timeId === "dusk") {
+      ctx.save();
+      for (const l of this.lanterns) {
+        const lx = l.x + 8;
+        const ly = l.y + 14;
+        const g = ctx.createRadialGradient(lx, ly, 2, lx, ly, 26);
+        g.addColorStop(0, "rgba(255, 206, 112, 0.32)");
+        g.addColorStop(1, "rgba(255, 168, 72, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(lx, ly, 26, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Swaying Village Square festival bunting stretched between upper lamp posts
+    if (!reducedMotion) {
+      const bCols = ["#F5D16B", "#E58B50", "#69B7D8", "#F5EACD", "#8C72BC"];
+      const x0 = 16.5 * TILE;
+      const x1 = 23.5 * TILE;
+      const yBase = 10.6 * TILE;
+      const steps = 10;
+      ctx.fillStyle = "#3B2820";
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const bx = Math.round(x0 + (x1 - x0) * u);
+        const sag = Math.sin(u * Math.PI) * 5 + Math.sin(tick * 2.2 + u * 4) * 0.8;
+        const by = Math.round(yBase + sag);
+        ctx.fillRect(bx, by, 2, 1);
+        if (i < steps) {
+          ctx.fillStyle = bCols[i % bCols.length];
+          ctx.fillRect(bx + 2, by + 1, 4, 3);
+          ctx.fillRect(bx + 3, by + 4, 2, 1);
+          ctx.fillStyle = "#3B2820";
+        }
+      }
+    }
 
     // Animated HD-2D architectural storytelling & warm bounce light per building
     for (const loc of LOCATIONS) {

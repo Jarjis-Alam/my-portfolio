@@ -2,7 +2,7 @@
 // 3-state mode: OFF / SFX ONLY / SFX + BGM
 
 const BGM_URL = "./assets/bgm-night-shade.m4a";
-const BGM_VOLUME = 0.05; // Very subtle low background level so SFX & ambience stay crisp
+const BGM_VOLUME = 0.015; // Whisper-soft background level so SFX & ambience stay crisp
 
 class RetroAudio {
   constructor() {

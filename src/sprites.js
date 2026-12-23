@@ -244,8 +244,9 @@ export function drawPlayerArrow(ctx, cx, bottomY, tick = 0) {
   px(ctx, x - 2, y - 3, 2, 1, "#FFF9D9");
 }
 
-// Handcrafted multi-tier oak / pine / fruit tree with textured bark & leaf clusters
-export function drawTree(ctx, x, y, variant = 0) {
+// Handcrafted multi-tier oak / pine / fruit tree with textured bark, leaf clusters, breeze sway & winter snow caps
+export function drawTree(ctx, x, y, variant = 0, tick = 0, snowMix = 0) {
+  const sway = Math.round(Math.sin(tick * 1.35 + x * 0.04 + y * 0.02) * 0.85);
   // Soft rounded ground shadow
   ctx.fillStyle = "rgba(16, 25, 40, 0.28)";
   ctx.fillRect(x + 5, y + 26, 22, 5);
@@ -266,36 +267,51 @@ export function drawTree(ctx, x, y, variant = 0) {
   const top = variant === 1 ? "#529B5F" : variant === 2 ? "#6EA854" : PALETTE.forestLight;
   const hi = variant === 1 ? "#80C872" : variant === 2 ? "#A2D46E" : "#88CC6E";
 
-  // Lower scalloped canopy
-  px(ctx, x + 2, y + 11, 28, 11, PALETTE.outline);
-  px(ctx, x + 3, y + 12, 26, 9, dark);
-  px(ctx, x + 4, y + 10, 24, 9, mid);
+  // Lower scalloped canopy (subtle breeze sway)
+  const cx = x + sway;
+  px(ctx, cx + 2, y + 11, 28, 11, PALETTE.outline);
+  px(ctx, cx + 3, y + 12, 26, 9, dark);
+  px(ctx, cx + 4, y + 10, 24, 9, mid);
   // Mid canopy puffs
-  px(ctx, x + 5, y + 4, 22, 12, PALETTE.outline);
-  px(ctx, x + 6, y + 5, 20, 10, mid);
-  px(ctx, x + 8, y + 1, 16, 9, PALETTE.outline);
-  px(ctx, x + 9, y + 2, 14, 7, top);
+  px(ctx, cx + 5, y + 4, 22, 12, PALETTE.outline);
+  px(ctx, cx + 6, y + 5, 20, 10, mid);
+  px(ctx, cx + 8, y + 1, 16, 9, PALETTE.outline);
+  px(ctx, cx + 9, y + 2, 14, 7, top);
 
   // Leaf cluster highlights & dark depth pockets
-  px(ctx, x + 10, y + 3, 7, 3, hi);
-  px(ctx, x + 11, y + 2, 4, 2, "#C4EA8C");
-  px(ctx, x + 6, y + 8, 6, 3, top);
-  px(ctx, x + 7, y + 7, 3, 2, hi);
-  px(ctx, x + 18, y + 9, 6, 3, top);
-  px(ctx, x + 13, y + 13, 5, 2, dark);
-  px(ctx, x + 5, y + 15, 4, 2, dark);
-  px(ctx, x + 22, y + 15, 4, 2, dark);
+  px(ctx, cx + 10, y + 3, 7, 3, hi);
+  px(ctx, cx + 11, y + 2, 4, 2, "#C4EA8C");
+  px(ctx, cx + 6, y + 8, 6, 3, top);
+  px(ctx, cx + 7, y + 7, 3, 2, hi);
+  px(ctx, cx + 18, y + 9, 6, 3, top);
+  px(ctx, cx + 13, y + 13, 5, 2, dark);
+  px(ctx, cx + 5, y + 15, 4, 2, dark);
+  px(ctx, cx + 22, y + 15, 4, 2, dark);
 
   if (variant === 2) {
     // Ripe orchard fruit accents
-    px(ctx, x + 10, y + 11, 2, 2, PALETTE.orange);
-    px(ctx, x + 10, y + 11, 1, 1, "#FFF2B2");
-    px(ctx, x + 20, y + 7, 2, 2, PALETTE.yellow);
-    px(ctx, x + 16, y + 14, 2, 2, "#E56B55");
+    px(ctx, cx + 10, y + 11, 2, 2, PALETTE.orange);
+    px(ctx, cx + 10, y + 11, 1, 1, "#FFF2B2");
+    px(ctx, cx + 20, y + 7, 2, 2, PALETTE.yellow);
+    px(ctx, cx + 16, y + 14, 2, 2, "#E56B55");
+  }
+
+  // Crisp winter snow caps draped across the swaying tree canopy
+  if (snowMix > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, snowMix);
+    px(ctx, cx + 9, y + 1, 14, 4, "#FFFFFF");
+    px(ctx, cx + 10, y + 4, 12, 2, "#D8E8F7");
+    px(ctx, cx + 6, y + 5, 6, 3, "#FFFFFF");
+    px(ctx, cx + 18, y + 6, 6, 3, "#EBF4FC");
+    px(ctx, cx + 4, y + 10, 6, 2, "#FFFFFF");
+    px(ctx, cx + 20, y + 11, 6, 2, "#D8E8F7");
+    px(ctx, cx + 12, y + 10, 5, 2, "#FFFFFF");
+    ctx.restore();
   }
 }
 
-export function drawBush(ctx, x, y) {
+export function drawBush(ctx, x, y, snowMix = 0) {
   ctx.fillStyle = "rgba(16, 25, 40, 0.24)";
   ctx.fillRect(x + 2, y + 11, 12, 3);
   px(ctx, x + 1, y + 5, 14, 8, PALETTE.outline);
@@ -306,6 +322,15 @@ export function drawBush(ctx, x, y) {
   // Tiny blossom dots
   px(ctx, x + 10, y + 8, 2, 2, PALETTE.yellow);
   px(ctx, x + 4, y + 9, 2, 1, "#F29D8E");
+
+  if (snowMix > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, snowMix);
+    px(ctx, x + 3, y + 4, 10, 3, "#FFFFFF");
+    px(ctx, x + 2, y + 6, 4, 2, "#EBF4FC");
+    px(ctx, x + 9, y + 6, 4, 2, "#D8E8F7");
+    ctx.restore();
+  }
 }
 
 // Ornate wrought-iron village street lamp
@@ -370,7 +395,7 @@ export function drawFountain(ctx, x, y, tick) {
 }
 
 // Draw all 5 distinct revamped architectural buildings
-export function drawBuilding(ctx, loc, tileSize, tick, isHovered, isVisited) {
+export function drawBuilding(ctx, loc, tileSize, tick, isHovered, isVisited, snowMix = 0, timeId = "day") {
   const x = loc.x * tileSize;
   const y = loc.y * tileSize;
   const w = loc.w * tileSize;
@@ -380,11 +405,54 @@ export function drawBuilding(ctx, loc, tileSize, tick, isHovered, isVisited) {
   ctx.fillStyle = "rgba(16, 25, 40, 0.32)";
   ctx.fillRect(x + 4, y + h - 3, w - 2, 8);
 
-  if (loc.id === "hometown") drawHometownCottage(ctx, x, y, w, h, tick);
-  else if (loc.id === "forge") drawCreativeForge(ctx, x, y, w, h, tick);
+  if (loc.id === "hometown") drawHometownCottage(ctx, x, y, w, h, tick, timeId);
+  else if (loc.id === "forge") drawCreativeForge(ctx, x, y, w, h, tick, timeId);
   else if (loc.id === "guild") drawGuildHall(ctx, x, y, w, h, tick);
   else if (loc.id === "inventory") drawInventoryRoom(ctx, x, y, w, h, tick);
   else if (loc.id === "questboard") drawQuestBoard(ctx, x, y, w, h, tick);
+
+  // Crisp pixel snowdrifts & hanging icicles along eaves during SNOW mode
+  if (snowMix > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, snowMix);
+    const drawIcicles = (ix, iy, span) => {
+      for (let ox = 4; ox < span - 4; ox += 9) {
+        const len = 3 + ((ox * 3) % 3);
+        px(ctx, ix + ox, iy, 2, len, "#CFE9FA");
+        px(ctx, ix + ox, iy + len, 1, 1, "#FFFFFF");
+      }
+    };
+    if (loc.id === "hometown") {
+      px(ctx, x + 22, y + 4, w - 44, 5, "#FFFFFF");
+      px(ctx, x + 12, y + 12, w - 24, 4, "#EBF4FC");
+      px(ctx, x + 2, y + 30, w - 4, 4, "#FFFFFF");
+      px(ctx, x + 4, y + 33, w - 8, 2, "#D2E4F5");
+      px(ctx, x + w - 23, y - 1, 14, 3, "#FFFFFF");
+      drawIcicles(x + 2, y + 35, w - 4);
+    } else if (loc.id === "forge") {
+      px(ctx, x + 1, y + 11, w - 2, 6, "#FFFFFF");
+      px(ctx, x + 2, y + 16, w - 4, 3, "#D2E4F5");
+      px(ctx, x + 4, y + 27, w - 8, 3, "#FFFFFF");
+      px(ctx, x + 10, y - 8, 16, 3, "#FFFFFF");
+      drawIcicles(x + 2, y + 30, w - 4);
+    } else if (loc.id === "guild") {
+      px(ctx, x + 18, y + 3, w - 36, 5, "#FFFFFF");
+      px(ctx, x + 8, y + 13, w - 16, 4, "#EBF4FC");
+      px(ctx, x + 2, y + 28, w - 4, 4, "#FFFFFF");
+      px(ctx, x + 4, y + 31, w - 8, 2, "#D2E4F5");
+      drawIcicles(x + 2, y + 33, w - 4);
+    } else if (loc.id === "inventory") {
+      px(ctx, x + 16, y + 2, w - 32, 5, "#FFFFFF");
+      px(ctx, x + 10, y + 6, w - 20, 4, "#EBF4FC");
+      px(ctx, x + 3, y + 27, w - 6, 4, "#FFFFFF");
+      drawIcicles(x + 4, y + 31, w - 8);
+    } else if (loc.id === "questboard") {
+      px(ctx, x - 1, y, w + 2, 4, "#FFFFFF");
+      px(ctx, x + 1, y + 3, w - 2, 2, "#D2E4F5");
+      drawIcicles(x, y + 5, w);
+    }
+    ctx.restore();
+  }
 
   if (isHovered) {
     ctx.strokeStyle = PALETTE.yellow;
@@ -433,10 +501,22 @@ export function drawBuilding(ctx, loc, tileSize, tick, isHovered, isVisited) {
   }
 }
 
+// Shared responsive interaction prompt helper: [E] on desktop, TAP on touch/mobile
+export function isTouchUI() {
+  return (
+    typeof window !== "undefined" &&
+    (Boolean(window.matchMedia?.("(pointer: coarse)")?.matches) || window.innerWidth <= 768)
+  );
+}
+
+export function actLabel(text) {
+  return isTouchUI() ? `TAP: ${text}` : `[E] ${text}`;
+}
+
 export function drawWorldPrompt(ctx, loc, tileSize, tick) {
   const cx = Math.round((loc.x + loc.w / 2) * tileSize);
   const py = Math.round(loc.y * tileSize - 25 + Math.sin(tick * 5) * 2);
-  const text = `[E] ${loc.section.toUpperCase()}`;
+  const text = actLabel(loc.section.toUpperCase());
   ctx.font = 'bold 5px "Press Start 2P", monospace';
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -451,14 +531,19 @@ export function drawWorldPrompt(ctx, loc, tileSize, tick) {
 }
 
 // 1. HOMETOWN — Storybook Timber-Frame Cottage
-function drawHometownCottage(ctx, x, y, w, h, tick) {
-  // Stone brick chimney + layered rising smoke
+function drawHometownCottage(ctx, x, y, w, h, tick, timeId = "day") {
+  // Stone brick chimney + weather/time-tinted rising smoke
   px(ctx, x + w - 22, y + 1, 12, 20, PALETTE.outline);
   px(ctx, x + w - 20, y + 3, 8, 16, PALETTE.stone);
   px(ctx, x + w - 23, y, 14, 4, PALETTE.outline);
   px(ctx, x + w - 22, y + 1, 12, 2, PALETTE.stoneLight);
   const s = Math.floor(tick * 2) % 3;
-  ctx.fillStyle = "rgba(245, 234, 205, 0.78)";
+  ctx.fillStyle =
+    timeId === "dusk"
+      ? "rgba(255, 198, 140, 0.72)"
+      : timeId === "night"
+        ? "rgba(182, 208, 238, 0.62)"
+        : "rgba(245, 234, 205, 0.78)";
   ctx.fillRect(x + w - 18, y - 5 - s * 2, 4, 4);
   ctx.fillRect(x + w - 14 - s, y - 11 - s * 2, 6, 4);
 
@@ -520,7 +605,7 @@ function drawHometownCottage(ctx, x, y, w, h, tick) {
 }
 
 // 2. CREATIVE FORGE — Brick & Brass Artisan Tech Workshop
-function drawCreativeForge(ctx, x, y, w, h, tick) {
+function drawCreativeForge(ctx, x, y, w, h, tick, timeId = "day") {
   const flicker = Math.sin(tick * 7) > 0 ? PALETTE.yellow : PALETTE.orangeLight;
   // Tall riveted smelter chimney
   px(ctx, x + 10, y - 6, 16, 30, PALETTE.outline);
@@ -528,7 +613,12 @@ function drawCreativeForge(ctx, x, y, w, h, tick) {
   px(ctx, x + 12, y + 2, 12, 2, PALETTE.navy); // iron band
   px(ctx, x + 12, y + 12, 12, 2, PALETTE.navy);
   const s = Math.floor(tick * 2.6) % 3;
-  ctx.fillStyle = "rgba(214, 198, 165, 0.78)";
+  ctx.fillStyle =
+    timeId === "dusk"
+      ? "rgba(255, 188, 124, 0.74)"
+      : timeId === "night"
+        ? "rgba(170, 198, 228, 0.62)"
+        : "rgba(214, 198, 165, 0.78)";
   ctx.fillRect(x + 15, y - 12 - s * 3, 5, 5);
   ctx.fillRect(x + 20 + s, y - 18 - s * 2, 7, 4);
 
@@ -569,10 +659,11 @@ function drawCreativeForge(ctx, x, y, w, h, tick) {
   px(ctx, x + w - 28, y + h - 14, 2, 2, PALETTE.yellow);
   px(ctx, x + w - 22, y + h - 14, 2, 2, PALETTE.yellow);
 
-  // Hanging gear / anvil signboard
-  px(ctx, x + w - 32, y + 36, 16, 10, PALETTE.outline);
-  px(ctx, x + w - 30, y + 38, 12, 6, PALETTE.yellow);
-  px(ctx, x + w - 27, y + 40, 6, 2, PALETTE.outline);
+  // Hanging gear / anvil signboard (subtle breeze sway)
+  const signSway = Math.sin(tick * 2.4) > 0.55 ? 1 : 0;
+  px(ctx, x + w - 32 + signSway, y + 36, 16, 10, PALETTE.outline);
+  px(ctx, x + w - 30 + signSway, y + 38, 12, 6, PALETTE.yellow);
+  px(ctx, x + w - 27 + signSway, y + 40, 6, 2, PALETTE.outline);
 }
 
 // 3. GUILD HALL — Grand Royal Manor with Pillars & Waving Banners

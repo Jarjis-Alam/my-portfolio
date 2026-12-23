@@ -8,7 +8,7 @@ import {
   PROJECTS,
   SKILL_CATEGORIES,
 } from "./data.js?v=2";
-import { audio } from "./audio.js?v=9";
+import { audio } from "./audio.js?v=10";
 import {
   renderArchitectureDiagram,
   mountGithubFeed,
@@ -641,6 +641,10 @@ export class GameUI {
 
   buildNavDropdown() {
     this.navDropdown.innerHTML =
+      `<div class="mobile-env-row">
+        <button type="button" id="mobTimeBtn">☀ TIME</button>
+        <button type="button" id="mobWeatherBtn">WEATHER</button>
+      </div>` +
       LOCATIONS.map(
         (loc) => `
       <button type="button" class="nav-jump-btn" data-loc="${loc.id}">
@@ -796,7 +800,8 @@ export class GameUI {
   updateInteractPrompt(loc) {
     this.currentPromptLoc = loc;
     if (loc && !this.activeModalId) {
-      this.interactText.textContent = `[E] ENTER ${loc.name}`;
+      const isTouch = typeof window !== "undefined" && (Boolean(window.matchMedia?.("(pointer: coarse)")?.matches) || window.innerWidth <= 768);
+      this.interactText.textContent = isTouch ? `TAP: ENTER ${loc.name}` : `[E] ENTER ${loc.name}`;
       this.promptSpring.setVisible(true);
       this.hudLocation.textContent = loc.name;
     } else {
