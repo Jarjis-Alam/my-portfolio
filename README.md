@@ -23,7 +23,7 @@
 
 <br />
 
-<img src="./ss/127.0.0.1_8765_.png" alt="THE PIXELVERSE — Village Square Overworld" width="100%" />
+<img src="./ss/village-day.jpg" alt="THE PIXELVERSE — Village Square Overworld (Day)" width="100%" />
 
 </div>
 
@@ -39,23 +39,33 @@
 
 ## 🗺️ World Tour & Screenshots
 
-| Village Square (Overworld) | Character Profile Modal |
+### Dynamic Time & Weather
+| ☀ Day (Village Square) | ❄ Winter Snow |
 | :---: | :---: |
-| ![Overworld](./ss/127.0.0.1_8765_.png) | ![Character Profile](./ss/127.0.0.1_8765_%20(6).png) |
+| ![Village Day](./ss/village-day.jpg) | ![Village Snow](./ss/village-snow.jpg) |
 
-| Hometown (About & Education) | Creative Forge (Projects) |
+| ⛈ Thunderstorm Rain | Golden Hour Dusk |
 | :---: | :---: |
-| ![Hometown Interior](./ss/127.0.0.1_8765_%20(1).png) | ![Creative Forge Interior](./ss/127.0.0.1_8765_%20(2).png) |
-
-| Guild Hall (Experience & Certificates) | Inventory Room (Skills) |
-| :---: | :---: |
-| ![Guild Hall Interior](./ss/127.0.0.1_8765_%20(4).png) | ![Inventory Room Interior](./ss/127.0.0.1_8765_%20(3).png) |
+| ![Village Rain](./ss/village-rain.jpg) | ![Village Dusk](./ss/village-dusk.jpg) |
 
 <div align="center">
-  <img src="./ss/127.0.0.1_8765_%20(5).png" alt="Quest Board Interior — Contact" width="60%" />
+  <img src="./ss/village-night.jpg" alt="Moonlit Village Square (Night)" width="85%" />
   <br />
-  <sub><b>Quest Board Interior</b> — Direct Email, Verified Profiles & Interactive Contact Form</sub>
+  <sub><b>Moonlit Night Mode</b> — Full pixel moon, shooting star, fireflies, glowing cyan fountain &amp; warm amber lamps</sub>
 </div>
+
+### Handcrafted Interiors & UI
+| Creative Forge (Project Gallery) | Hometown (Story Museum) |
+| :---: | :---: |
+| ![Creative Gallery](./ss/creative-gallery.jpg) | ![Story Museum](./ss/story-museum.jpg) |
+
+| Inventory Room (Toolkit Chests) | Quest Board (Post Office) |
+| :---: | :---: |
+| ![Toolkit Chests](./ss/toolkit-chests.jpg) | ![Post Office](./ss/post-office.jpg) |
+
+| Guild Hall (Experience & Certificates) | Character Profile Modal |
+| :---: | :---: |
+| ![Guild Hall Interior](./ss/127.0.0.1_8765_%20(4).png) | ![Character Profile](./ss/127.0.0.1_8765_%20(6).png) |
 
 ---
 
@@ -88,7 +98,9 @@
 
 - **Cinematic Intro & Transition**: 8-second `boot-intro.mp4` startup sequence with unmuted-first audio handling, skip option, and a **180-particle golden pixel dissolve** into Village Square.
 - **Dynamic Time of Day**: Smoothly crossfading **☀ DAY**, **DUSK** (golden-hour sunset sky, sun rays, backlit clouds), and **☾ NIGHT** (full pixel moon, drifting clouds, shooting star, tight warm amber lamp glows, cyan fountain).
-- **Dynamic Weather & Audio**: Switch between `CLEAR`, `LEAVES`, and **`RAIN`** (dark storm clouds, slanted rain, splashes, jagged lightning bolts, continuous synthesized rain patter & rolling thunder!).
+- **Dynamic Weather & Audio**: Switch between `CLEAR`, `LEAVES`, **`RAIN`** (storm clouds, slanted rain, wet cobbles, puddle ripples, lightning bolts, synthesized rain patter & thunder), **`SNOW`** (textured white snow ground, snow-capped trees & roofs, hanging icicles, frozen pond, recessed snow footprints), and **`AUTO`** — plus looping low-volume **Night Shade** 8-bit BGM & live **`MIX`** volume popover.
+- **Hero Intro Cutscene & Transitions**: Full-body custom pixel-art Jarjis character reveal cutscene (once per browser tab session) with typewriter dialogue, waving exit, golden `trail` player arrow, and `d3motion-pro` **iris room wipes**, rolling odometers, and spring modals.
+- **CS Student Toolkit & Labs**: **`JarjisOS v1.0`** terminal shell (`` ` ``), live **A\* Pathfinding Visualizer** (`P`), **`F3` Engine Inspector HUD**, **SQL & RAG Query Lab**, interactive **Skill Graph**, project **Architecture / Code / Tradeoffs / Live Repos** tabs, playable **Pixel Snake**, **`?` Controls Cheat Sheet**, and `F12` DevTools Console greeting.
 - **Retro Arcade Homages**:
   - **Super Mario**: Jump (`Space`) & bump floating **`?` Mystery Blocks** for coins & score.
   - **Contra**: Fire crisp cyan-white pulse shots (`F`) at drifting target drones.
@@ -109,11 +121,14 @@
 
 | Action | Desktop | Mobile / Touch |
 | :--- | :--- | :--- |
-| Move | `W` `A` `S` `D` / `Arrow Keys` / Click tile | On-screen D-pad / Tap |
+| Move | `W` `A` `S` `D` / `Arrow Keys` / Click tile | Slideable multi-touch D-pad / Tap |
 | Sprint | Hold `Shift` | — |
-| Interact / Enter / Pet / Fish | `E` or `Enter` | `ENTER` button / Tap |
-| Jump (Mario `?` blocks & barrel) | `Space` | — |
+| Interact / Enter / Pet / Fish | `E` or `Enter` (`[E]` prompt) | `ENTER` button / `TAP:` prompt |
+| Jump (Mario `?` blocks & barrel) | `Space` | `JUMP` button (with haptics) |
 | Laser Blast (Contra) | `F` | — |
+| Interactive Terminal Shell | `` ` `` (Backtick) | `MENU ▾ → TERMINAL` |
+| Live A\* Pathfinding / Engine HUD | `P` / `F3` | `MENU ▾ → A* DEBUG` |
+| Controls Cheat Sheet | `?` | `MENU ▾ → CONTROLS` |
 | Quick Jump Spellbook | `Ctrl+K` / `Cmd+K` | `MENU ▾` |
 | Emote Bubbles | `1` ♥ · `2` ! · `3` ♪ · `4` ★ | — |
 | Close Modal / Exit House | `Esc` | `ESC ✕` / `← WORLD` |
