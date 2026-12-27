@@ -30,11 +30,11 @@
     <video
       id="introVideo"
       class="intro-video"
-      src="./assets/boot-intro.mp4?v=2"
+      src="./assets/boot-intro.mp4?v=3"
       autoplay
       muted
       playsinline
-      preload="metadata"
+      preload="auto"
       aria-label="THE PIXELVERSE boot-up animation"
     ></video>
 
@@ -63,7 +63,7 @@
 
     <!-- Compact always-available controls during video playback -->
     <div class="intro-bar" id="introBar">
-      <button type="button" class="hud-btn" id="introMuteBtn" aria-pressed="false" aria-label="Toggle intro video audio">INTRO SFX: ON</button>
+      <button type="button" class="hud-btn" id="introMuteBtn" aria-pressed="true" aria-label="Toggle intro video audio">TAP TO UNMUTE</button>
       <button type="button" class="rpg-btn is-small" id="skipBtn">SKIP INTRO →</button>
     </div>
   </section>
@@ -241,6 +241,6 @@
   </section>
 </div>
 
-<script type="module" src="./src/main.js?v=41"></script>
+<script type="module" src="./src/main.js?v=42"></script>
 </body>
 </html>

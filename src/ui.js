@@ -659,23 +659,16 @@ export class GameUI {
 
   tryPlayIntroVideo() {
     if (!this.introVideo) return;
-    this.introVideo.muted = false;
+    // Always start muted so Chrome/Safari/Firefox autoplay immediately without pausing/stuttering.
+    // Users can unmute with one tap/click once the gesture unlocks audio.
+    this.introVideo.muted = true;
+    if (this.introMuteBtn) {
+      this.introMuteBtn.setAttribute("aria-pressed", "true");
+      this.introMuteBtn.textContent = "TAP TO UNMUTE";
+    }
     const p = this.introVideo.play();
     if (p && typeof p.catch === "function") {
-      p.then(() => {
-        if (this.introMuteBtn) {
-          this.introMuteBtn.setAttribute("aria-pressed", "false");
-          this.introMuteBtn.textContent = "INTRO SFX: ON";
-        }
-      }).catch(() => {
-        // Browser blocked unmuted autoplay -> fall back cleanly to muted playback
-        this.introVideo.muted = true;
-        if (this.introMuteBtn) {
-          this.introMuteBtn.setAttribute("aria-pressed", "true");
-          this.introMuteBtn.textContent = "TAP TO UNMUTE";
-        }
-        this.introVideo.play().catch(() => this.showStartCard(true));
-      });
+      p.catch(() => this.showStartCard(true));
     }
   }
 
