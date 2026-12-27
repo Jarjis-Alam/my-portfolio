@@ -1,13 +1,13 @@
-// Optional retro Web Audio synthesizer + looping 8-bit background track
+// Optional retro Web Audio synthesizer + looping background track
 // 3-state mode: OFF / SFX ONLY / SFX + BGM
 
-const BGM_URL = "./assets/bgm-night-shade.m4a";
+const BGM_URL = "./assets/bgm-custom.m4a";
 const BGM_VOLUME = 0.015; // Whisper-soft background level so SFX & ambience stay crisp
 
 class RetroAudio {
   constructor() {
     this.ctx = null;
-    this.mode = 2; // 0 = OFF, 1 = SFX only, 2 = SFX + BGM (loops Night Shade at low volume)
+    this.mode = 2; // 0 = OFF, 1 = SFX only, 2 = SFX + BGM (loops background track at low volume)
     this.bgmVol = BGM_VOLUME;
     this.sfxVol = 1;
     this.ambienceVol = 1;

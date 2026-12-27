@@ -8,7 +8,7 @@ import {
   PROJECTS,
   SKILL_CATEGORIES,
 } from "./data.js?v=2";
-import { audio } from "./audio.js?v=10";
+import { audio } from "./audio.js?v=11";
 import {
   renderArchitectureDiagram,
   mountGithubFeed,
