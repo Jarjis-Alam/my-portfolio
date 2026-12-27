@@ -255,6 +255,80 @@ export class Atmosphere {
     }
   }
 
+  // Bright crisp Morning/Day Sky Band with clear pixel sun, fluffy clouds & gentle sunbeams
+  drawDaySkyBand(ctx, dayMix, tick) {
+    ctx.save();
+    ctx.globalAlpha = dayMix;
+    const sky = ctx.createLinearGradient(0, 0, 0, 54);
+    sky.addColorStop(0, "#4FA3E3");
+    sky.addColorStop(0.5, "#87CBF7");
+    sky.addColorStop(0.84, "#CDEEFF");
+    sky.addColorStop(1, "rgba(205, 238, 255, 0)");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, WORLD_W, 54);
+
+    // Clear luminous morning pixel sun & warm halo
+    const sx = 222;
+    const sy = 23;
+    const sh = ctx.createRadialGradient(sx, sy, 4, sx, sy, 44);
+    sh.addColorStop(0, "rgba(255, 250, 210, 0.9)");
+    sh.addColorStop(0.32, "rgba(255, 228, 128, 0.45)");
+    sh.addColorStop(0.7, "rgba(255, 238, 175, 0.14)");
+    sh.addColorStop(1, "rgba(255, 238, 175, 0)");
+    ctx.fillStyle = sh;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 44, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp subtle sun-rays pulsing gently
+    const pulse = 1 + Math.sin(tick * 2.2) * 0.5;
+    ctx.fillStyle = "#FFF4B8";
+    ctx.fillRect(sx - 1, sy - 12 - Math.round(pulse), 2, 3);
+    ctx.fillRect(sx - 1, sy + 9 + Math.round(pulse), 2, 3);
+    ctx.fillRect(sx - 13 - Math.round(pulse), sy - 1, 3, 2);
+    ctx.fillRect(sx + 10 + Math.round(pulse), sy - 1, 3, 2);
+    ctx.fillRect(sx - 10, sy - 10, 2, 2);
+    ctx.fillRect(sx + 8, sy - 10, 2, 2);
+    ctx.fillRect(sx - 10, sy + 8, 2, 2);
+    ctx.fillRect(sx + 8, sy + 8, 2, 2);
+
+    // Crisp layered pixel sun disc
+    ctx.fillStyle = "#FFD85E";
+    ctx.fillRect(sx - 7, sy - 7, 14, 14);
+    ctx.fillRect(sx - 8, sy - 5, 16, 10);
+    ctx.fillRect(sx - 5, sy - 8, 10, 16);
+    ctx.fillStyle = "#FFF3A8";
+    ctx.fillRect(sx - 5, sy - 5, 10, 10);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(sx - 4, sy - 4, 6, 5);
+
+    // Fluffy white morning clouds with soft pale-blue bottoms
+    const drift = Math.sin(tick * 0.2) * 5;
+    const drawCloud = (cx, cy, w) => {
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(cx, cy + 4, w, 5);
+      ctx.fillRect(cx + 8, cy + 1, w - 16, 4);
+      ctx.fillRect(cx + 15, cy - 1, Math.max(6, w - 30), 2);
+      ctx.fillStyle = "#D4ECFA";
+      ctx.fillRect(cx + 3, cy + 8, Math.max(8, w - 6), 2);
+    };
+    drawCloud(Math.round(108 + drift), 16, 54);
+    drawCloud(Math.round(284 + drift * 0.65), 14, 48);
+    drawCloud(Math.round(418 - drift * 0.45), 19, 44);
+
+    // Morning birds gliding across the clear sky
+    for (let i = 0; i < 2; i++) {
+      const bx = Math.round((140 + i * 44 + tick * 10) % WORLD_W);
+      const by = 12 + i * 5 + (Math.sin(tick * 6 + i) > 0 ? 0 : 1);
+      ctx.fillStyle = "#2E4F70";
+      ctx.fillRect(bx, by, 2, 1);
+      ctx.fillRect(bx + 2, by + 1, 2, 1);
+      ctx.fillRect(bx + 4, by, 2, 1);
+    }
+
+    ctx.restore();
+  }
+
   // Vivid Golden-Hour Sunset Sky Band (deep plum -> rose-coral -> tangerine -> honey gold)
   drawDuskSkyBand(ctx, dm, tick) {
     ctx.save();
@@ -493,6 +567,14 @@ export class Atmosphere {
           ctx.restore();
         }
       }
+    }
+
+    // ---------------------------------------------------------
+    // 0. DAY / MORNING MODE — Clear blue sky with radiant pixel sun
+    // ---------------------------------------------------------
+    const dayMix = Math.max(0, 1 - dm - nm);
+    if (!isInterior && dayMix > 0.01 && rm < 0.85) {
+      this.drawDaySkyBand(ctx, dayMix * (1 - rm * 0.85), tick);
     }
 
     // ---------------------------------------------------------

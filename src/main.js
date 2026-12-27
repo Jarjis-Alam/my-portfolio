@@ -7,7 +7,7 @@ import { GameUI } from "./ui.js?v=19";
 import { actLabel, drawPlayer } from "./sprites.js?v=6";
 import { createSpring } from "./motion.js?v=3";
 import { InteriorRoom, hasInterior } from "./interiors.js?v=10";
-import { Atmosphere, drawMinimap } from "./extras.js?v=9";
+import { Atmosphere, drawMinimap } from "./extras.js?v=10";
 import {
   ClassicGameplay,
   INITIAL_COINS,
