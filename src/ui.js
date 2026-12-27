@@ -336,6 +336,23 @@ export class GameUI {
       this.onStartGame();
     };
 
+    this.modal.addEventListener("keydown", (e) => {
+      if (e.key !== "Tab" || !this.activeModalId) return;
+      const focusables = [...this.modal.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )].filter((el) => el.offsetParent !== null);
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
+
     this.skipBtn.addEventListener("click", enterFromIntro);
     this.startBtn.addEventListener("click", enterFromIntro);
     this.introEnterPill?.addEventListener("click", enterFromIntro);
@@ -480,7 +497,14 @@ export class GameUI {
     }, 240);
   }
 
+  _saveOpenerFocus() {
+    if (!this.activeModalId && document.activeElement && document.activeElement !== document.body) {
+      this._lastFocused = document.activeElement;
+    }
+  }
+
   openProjectModal(project) {
+    this._saveOpenerFocus();
     const idx = PROJECTS.findIndex((p) => p.id === project.id);
     const prevProj = PROJECTS[(idx - 1 + PROJECTS.length) % PROJECTS.length];
     const nextProj = PROJECTS[(idx + 1) % PROJECTS.length];
@@ -848,6 +872,7 @@ export class GameUI {
   }
 
   openStationModal(station, loc) {
+    this._saveOpenerFocus();
     const sid = station.id;
     this.activeModalId = `station:${loc.id}:${sid}`;
     this.promptSpring.setVisible(false);
@@ -1098,6 +1123,7 @@ export class GameUI {
   }
 
     openCustomModal({ id, code, title, npc, greeting, color = "#F5D16B", html, onMount, onCleanup }) {
+    this._saveOpenerFocus();
     if (this._customCleanup) { this._customCleanup(); this._customCleanup = null; }
     this.activeModalId = id;
     this.updateInteractPrompt(null);
@@ -1124,6 +1150,7 @@ export class GameUI {
   }
 
   openModal(loc) {
+    this._saveOpenerFocus();
     if (this._customCleanup) { this._customCleanup(); this._customCleanup = null; }
     if (history.replaceState) history.replaceState(null, "", `#${loc.id}`);
     this.activeModalId = loc.id;
@@ -1161,6 +1188,13 @@ export class GameUI {
     this.modalSpring.close(() => {
       this.modalBackdrop.classList.remove("is-open");
       this.modal.classList.remove("is-open");
+      const restore = this._lastFocused;
+      this._lastFocused = null;
+      if (restore && restore.isConnected && typeof restore.focus === "function") {
+        restore.focus();
+      } else {
+        document.getElementById("gameCanvas")?.focus();
+      }
       this.onCloseModal();
     });
   }

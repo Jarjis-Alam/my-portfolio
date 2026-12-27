@@ -3,7 +3,7 @@
 import { CERTIFICATES, LOCATIONS, PROJECTS, SKILL_CATEGORIES } from "./data.js?v=2";
 import { audio } from "./audio.js?v=11";
 import { GameWorld, MAP_COLS, MAP_ROWS, TILE, WORLD_H, WORLD_W } from "./world.js?v=8";
-import { GameUI } from "./ui.js?v=16";
+import { GameUI } from "./ui.js?v=17";
 import { actLabel, drawPlayer } from "./sprites.js?v=6";
 import { createSpring } from "./motion.js?v=3";
 import { InteriorRoom, hasInterior } from "./interiors.js?v=10";
@@ -457,8 +457,10 @@ function renderCmd(q = "") {
   });
 }
 
+let cmdLastFocused = null;
 function openCmd() {
   if (!cmdModal) return;
+  cmdLastFocused = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
   cmdModal.classList.add("is-open");
   cmdBackdrop.classList.add("is-open");
   cmdModal.setAttribute("aria-hidden", "false");
@@ -475,7 +477,33 @@ function closeCmd() {
   cmdBackdrop.classList.remove("is-open");
   cmdModal.setAttribute("aria-hidden", "true");
   cmdBackdrop.setAttribute("aria-hidden", "true");
+  if (cmdLastFocused && cmdLastFocused.isConnected && typeof cmdLastFocused.focus === "function") {
+    cmdLastFocused.focus();
+  } else {
+    canvas?.focus();
+  }
+  cmdLastFocused = null;
 }
+
+cmdModal?.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    e.preventDefault();
+    closeCmd();
+    return;
+  }
+  if (e.key !== "Tab") return;
+  const focusables = [...cmdModal.querySelectorAll('a[href], button:not([disabled]), input:not([disabled])')].filter((el) => el.offsetParent !== null);
+  if (!focusables.length) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+});
 
 cmdBtn?.addEventListener("click", openCmd);
 cmdClose?.addEventListener("click", closeCmd);
@@ -1088,6 +1116,67 @@ function updateCamera(dt) {
 let prev = performance.now();
 let elapsed = 0;
 
+// Game-feel: trauma-based camera shake (decays in real time, WCAG 2.3.1 thunder cap)
+let shakeTrauma = 0;
+let shakeTime = 0;
+let lastThunderAt = 0;
+const reduceFx = (() => {
+  try { return localStorage.getItem("pv_reduce_fx") === "1"; } catch { return false; }
+})();
+
+function feedback(tier) {
+  if (reducedMotion || reduceFx) return;
+  const add = tier === "large" ? 0.48 : tier === "medium" ? 0.26 : 0.12;
+  shakeTrauma = Math.min(1, shakeTrauma + add);
+}
+
+// Lightweight SNES-style Gamepad support (D-pad/Stick move, A act, B close/jump, Start menu)
+let padPrevBtns = [];
+const padDirHeld = { ArrowLeft: false, ArrowRight: false, ArrowUp: false, ArrowDown: false };
+function pollGamepad() {
+  if (!started || cutscene.active || !navigator.getGamepads) return;
+  const pads = navigator.getGamepads();
+  const pad = pads && [...pads].find((p) => p && p.connected);
+  if (!pad) return;
+  const ax = pad.axes?.[0] || 0;
+  const ay = pad.axes?.[1] || 0;
+  const btn = (i) => Boolean(pad.buttons?.[i]?.pressed);
+  const justPressed = (i) => btn(i) && !padPrevBtns[i];
+
+  const syncDir = (key, active) => {
+    if (active) {
+      keys.add(key);
+      padDirHeld[key] = true;
+    } else if (padDirHeld[key]) {
+      keys.delete(key);
+      padDirHeld[key] = false;
+    }
+  };
+  if (!ui.isModalOpen()) {
+    syncDir("ArrowLeft", ax < -0.35 || btn(14));
+    syncDir("ArrowRight", ax > 0.35 || btn(15));
+    syncDir("ArrowUp", ay < -0.35 || btn(12));
+    syncDir("ArrowDown", ay > 0.35 || btn(13));
+  } else {
+    Object.keys(padDirHeld).forEach((k) => syncDir(k, false));
+  }
+  if (justPressed(0) && !ui.isModalOpen()) {
+    if (nearbyInterior) interactInterior(nearbyInterior);
+    else if (nearbyLoc) enterInteriorRoom(nearbyLoc);
+    else if (nearbyNpc) ui.showToast?.(nearbyNpc.lines?.[0] || "Hello!");
+  }
+  if (justPressed(1)) {
+    if (ui.isModalOpen()) ui.closeModal();
+    else if (cmdModal?.classList.contains("is-open")) closeCmd();
+    else arcade.triggerJump?.();
+  }
+  if (justPressed(9)) {
+    if (cmdModal?.classList.contains("is-open")) closeCmd();
+    else openCmd();
+  }
+  padPrevBtns = pad.buttons.map((b) => Boolean(b?.pressed));
+}
+
 function renderIntroSprite(t) {
   if (!introCtx) return;
   introCtx.clearRect(0, 0, introCanvas.width, introCanvas.height);
@@ -1102,9 +1191,16 @@ function loop(now) {
     prev = now;
     return;
   }
-  const dt = Math.min(0.05, (now - prev) / 1000);
+  const rawDt = Math.min(0.1, (now - prev) / 1000);
+  const dt = Math.min(0.05, rawDt);
   prev = now;
   elapsed += dt;
+  pollGamepad();
+
+  if (shakeTrauma > 0) {
+    shakeTrauma = Math.max(0, shakeTrauma - 1.8 * rawDt);
+    shakeTime += rawDt * 32;
+  }
 
   if (!started) {
     renderIntroSprite(elapsed);
@@ -1126,6 +1222,7 @@ function loop(now) {
       player,
       (_, count, total) => {
         audio.playCoin();
+        feedback("small");
         arcade.addScore(50, player.x, player.y - 20, "+50", "#F5D16B");
         ui.updateCoins(count, total, arcade.score);
         persistState();
@@ -1140,22 +1237,33 @@ function loop(now) {
   arcade.update(dt, player, Boolean(activeInterior), {
     onBlockBump: (bx, by) => {
       audio.playCoin();
+      feedback("medium");
       world.spawnDiscoveryBurst(bx, by - 12, "#F5D16B");
       ui.updateCoins(gameplay.coinsCollected.size, INITIAL_COINS.length, arcade.score);
     },
     onTargetHit: (tx, ty) => {
       audio.playDiscover();
+      feedback("medium");
       world.spawnDiscoveryBurst(tx, ty, "#69E4FF");
       ui.updateCoins(gameplay.coinsCollected.size, INITIAL_COINS.length, arcade.score);
     },
     onBarrelJump: () => {
       audio.playCoin();
+      feedback("small");
       ui.updateCoins(gameplay.coinsCollected.size, INITIAL_COINS.length, arcade.score);
     },
-    onBarrelBonk: () => audio.playBonk(),
+    onBarrelBonk: () => {
+      audio.playBonk();
+      feedback("medium");
+    },
   });
   atmosphere.update(dt, () => {
-    if (!activeInterior) audio.playThunder(atmosphere.weatherMode === "RAIN");
+    const tNow = performance.now();
+    if (!activeInterior && tNow - lastThunderAt >= 400) {
+      lastThunderAt = tNow;
+      audio.playThunder(atmosphere.weatherMode === "RAIN");
+      feedback("large");
+    }
   });
   updateCamera(dt);
   const targetZoom = !reducedMotion && !activeInterior && !cutscene.active && nearbyLoc ? 1.06 : 1;
@@ -1164,8 +1272,14 @@ function loop(now) {
   const zoom = camZoomSpring.value;
 
   // Background deep navy fill outside map edges
+  ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = activeInterior ? "#101928" : "#17243A";
   ctx.fillRect(0, 0, view.w, view.h);
+
+  // Integer-snapped trauma camera shake so pixel art never shimmers
+  const shakeAmt = shakeTrauma > 0 ? shakeTrauma * shakeTrauma * 5 : 0;
+  const shakeX = shakeAmt > 0.05 ? Math.round(Math.sin(shakeTime * 1.7) * shakeAmt) : 0;
+  const shakeY = shakeAmt > 0.05 ? Math.round(Math.sin(shakeTime * 2.3) * shakeAmt) : 0;
 
   ctx.save();
   if (Math.abs(zoom - 1) > 0.001) {
@@ -1174,7 +1288,7 @@ function loop(now) {
     ctx.translate(-view.w / 2, -view.h / 2);
   }
   ctx.scale(view.scale, view.scale);
-  ctx.translate(-Math.round(view.camX), -Math.round(view.camY));
+  ctx.translate(-Math.round(view.camX) + shakeX, -Math.round(view.camY) + shakeY);
   arrowXSpring.setTarget(player.x, "trail");
   arrowYSpring.setTarget(player.y - arcade.jumpZ, "trail");
   if (reducedMotion || cutscene.active) {
