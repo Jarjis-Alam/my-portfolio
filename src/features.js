@@ -156,11 +156,25 @@ function safeHttpsUrl(url, fallback) {
 export async function mountGithubFeed(containerEl) {
   if (!containerEl) return;
   containerEl.innerHTML = `<p class="rpg-text" style="margin:0;font-size:12px;">Loading public repositories from GitHub...</p>`;
+  const cacheKey = "pv_gh_repos_v1";
+  const cacheTtl = 10 * 60 * 1000;
   try {
-    const res = await fetch("https://api.github.com/users/Jarjis-Alam/repos?sort=updated&per_page=4");
-    if (!res.ok) throw new Error("GitHub API unavailable");
-    const repos = await res.json();
-    if (!Array.isArray(repos) || repos.length === 0) throw new Error("Empty repo list");
+    let repos = null;
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
+      if (cached && Date.now() - cached.ts < cacheTtl && Array.isArray(cached.data)) {
+        repos = cached.data;
+      }
+    } catch {}
+    if (!repos) {
+      const res = await fetch("https://api.github.com/users/Jarjis-Alam/repos?sort=updated&per_page=4");
+      if (!res.ok) throw new Error("GitHub API unavailable");
+      repos = await res.json();
+      if (!Array.isArray(repos) || repos.length === 0) throw new Error("Empty repo list");
+      try {
+        sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data: repos }));
+      } catch {}
+    }
     containerEl.innerHTML = `
       <div class="gh-feed-grid">
         ${repos.map((r) => `

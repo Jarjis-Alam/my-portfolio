@@ -153,7 +153,7 @@ export function mountSkillGraph(containerEl, onOpenProject) {
   });
 }
 
-// Live GitHub Language Breakdown Bar
+// Live GitHub Language Breakdown Bar (cached in sessionStorage for 10 min)
 export async function mountLanguageBar(containerEl) {
   if (!containerEl) return;
   containerEl.innerHTML = `<p class="rpg-text" style="margin:0;font-size:11px;">Loading language breakdown from GitHub...</p>`;
@@ -166,22 +166,37 @@ export async function mountLanguageBar(containerEl) {
     CSS: "#64A85C",
     C: "#8D99A8",
   };
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
+  ));
+  const cacheKey = "pv_gh_langs_v1";
+  const cacheTtl = 10 * 60 * 1000;
   try {
-    const res = await fetch("https://api.github.com/users/Jarjis-Alam/repos?per_page=30");
-    if (!res.ok) throw new Error("API error");
-    const repos = await res.json();
+    let repos = null;
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
+      if (cached && Date.now() - cached.ts < cacheTtl && Array.isArray(cached.data)) {
+        repos = cached.data;
+      }
+    } catch {}
+    if (!repos) {
+      const res = await fetch("https://api.github.com/users/Jarjis-Alam/repos?per_page=30");
+      if (!res.ok) throw new Error("API error");
+      repos = await res.json();
+      if (!Array.isArray(repos)) throw new Error("Invalid API payload");
+      try {
+        sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data: repos }));
+      } catch {}
+    }
     const counts = {};
     let total = 0;
     for (const r of repos) {
-      if (!r.language) continue;
+      if (!r?.language) continue;
       counts[r.language] = (counts[r.language] || 0) + 1;
       total++;
     }
     if (!total) throw new Error("No languages");
     const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => (
-      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
-    ));
     containerEl.innerHTML = `
       <div class="lang-bar" aria-label="GitHub repository language distribution">
         ${entries.map(([lang, n]) => `<span style="width:${((n / total) * 100).toFixed(1)}%;background:${colors[lang] || "#9FB0C8"};" title="${esc(lang)}: ${Number(n) || 0} repos"></span>`).join("")}
@@ -191,7 +206,7 @@ export async function mountLanguageBar(containerEl) {
       </div>
     `;
   } catch {
-    containerEl.innerHTML = `<p class="rpg-text" style="margin:0;font-size:11px;">Offline — explore languages on <a href="${PLAYER.githubProfile}" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>`;
+    containerEl.innerHTML = `<p class="rpg-text" style="margin:0;font-size:11px;">Offline — explore languages on <a href="${esc(PLAYER.githubProfile)}" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>`;
   }
 }
 
