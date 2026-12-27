@@ -8,7 +8,7 @@ import {
   PROJECTS,
   SKILL_CATEGORIES,
 } from "./data.js?v=2";
-import { audio } from "./audio.js?v=11";
+import { audio } from "./audio.js?v=12";
 import {
   renderArchitectureDiagram,
   mountGithubFeed,
@@ -706,6 +706,16 @@ export class GameUI {
         <span class="nav-jump-code">?</span>
         <span>CONTROLS</span>
         <span class="nav-jump-sec">Keys</span>
+      </button>` +
+      `<button type="button" class="nav-jump-btn" id="snapMenuBtn" style="color:#f5d16b;">
+        <span class="nav-jump-code">📷</span>
+        <span>SNAP POSTCARD</span>
+        <span class="nav-jump-sec">Key C</span>
+      </button>` +
+      `<button type="button" class="nav-jump-btn" id="licenseMenuBtn" style="color:#b9e4f2;">
+        <span class="nav-jump-code">★</span>
+        <span>EXPLORER CARD</span>
+        <span class="nav-jump-sec">PNG</span>
       </button>` +
       `<button type="button" class="nav-jump-btn" id="changelogMenuBtn">
         <span class="nav-jump-code">v2</span>

@@ -1,9 +1,9 @@
 // Main game loop, input controller, camera, and start-screen live world
 
 import { CERTIFICATES, LOCATIONS, PROJECTS, SKILL_CATEGORIES } from "./data.js?v=2";
-import { audio } from "./audio.js?v=11";
+import { audio } from "./audio.js?v=12";
 import { GameWorld, MAP_COLS, MAP_ROWS, TILE, WORLD_H, WORLD_W } from "./world.js?v=8";
-import { GameUI } from "./ui.js?v=17";
+import { GameUI } from "./ui.js?v=18";
 import { actLabel, drawPlayer } from "./sprites.js?v=6";
 import { createSpring } from "./motion.js?v=3";
 import { InteriorRoom, hasInterior } from "./interiors.js?v=10";
@@ -19,6 +19,7 @@ import { findPath } from "./pathfinding.js";
 import { RetroArcade } from "./arcade.js";
 import { OverworldNPCs } from "./npcs.js?v=2";
 import { IntroCutscene } from "./cutscene.js?v=5";
+import { LivingWorld, downloadExplorerCard } from "./living-world.js?v=1";
 import {
   renderBriefingHTML,
   renderWorldMapHTML,
@@ -75,6 +76,7 @@ let fpClock = 0;
 let edgeWarnCooldown = 0;
 let atForestEdge = false;
 let atNorthDanger = false;
+const livingWorld = new LivingWorld();
 
 // Restore saved RPG progress from localStorage if available
 const initialSave = loadSave();
@@ -147,6 +149,7 @@ function enterInteriorRoom(loc) {
     nearbyInterior = null;
     hoveredInteriorId = null;
     camInitialized = false;
+    audio.setRoomMuffle(true);
     ui.setInteriorMode(loc.name);
     resize();
   });
@@ -169,6 +172,7 @@ function exitInteriorRoom() {
     hoveredInteriorId = null;
     lastPromptId = null;
     camInitialized = false;
+    audio.setRoomMuffle(false);
     ui.setInteriorMode(null);
     ui.setCustomPrompt(null, null);
     resize();
@@ -1000,7 +1004,7 @@ function updatePlayer(dt) {
       fpClock = 0;
       atmosphere.addFootprint(player.x, player.y);
     }
-    audio.playStep();
+    audio.playStep(activeInterior ? "wood" : atmosphere.snowMix > 0.35 ? "snow" : "grass");
   } else {
     player.frame = 0;
     player.walkClock = 0;
@@ -1265,6 +1269,7 @@ function loop(now) {
       feedback("large");
     }
   });
+  livingWorld.update(dt, atmosphere.weatherMode, atmosphere.effectiveTimeId, reducedMotion);
   updateCamera(dt);
   const targetZoom = !reducedMotion && !activeInterior && !cutscene.active && nearbyLoc ? 1.06 : 1;
   camZoomSpring.setTarget(targetZoom, "soft");
@@ -1311,6 +1316,8 @@ function loop(now) {
   } else {
     world.render(ctx, drawPlayerState, elapsed, hoveredLocId, nearbyLoc, visited, reducedMotion, atmosphere.effectiveTimeId, atmosphere.snowMix, atmosphere.rainMix);
     npcs.render(ctx, elapsed, nearbyNpc);
+    livingWorld.renderOverworldEffects(ctx, elapsed, atmosphere.effectiveTimeId, atmosphere.snowMix);
+    livingWorld.renderBarks(ctx, player, npcs.npcs, elapsed, atmosphere.weatherMode, atmosphere.effectiveTimeId);
     atmosphere.renderFootprints(ctx);
     gameplay.renderWorldObjects(ctx, drawPlayerState, elapsed);
     arcade.renderOverworld(ctx, elapsed);
@@ -1332,6 +1339,7 @@ function loop(now) {
     atmosphere.renderOverlay(ctx, world, elapsed, false, player);
   }
   ctx.restore();
+  livingWorld.renderShutterFlash(ctx, view.w, view.h);
 
   if (started && !cutscene.active && !activeInterior) {
     drawMinimap(minimapCanvas, player, world, visited);
@@ -1359,6 +1367,7 @@ function loop(now) {
       ctx.fillRect(Math.round(wp.x - 2), Math.round(wp.y - 2), 4, 4);
     }
     ctx.restore();
+  livingWorld.renderShutterFlash(ctx, view.w, view.h);
   }
 
   // Minecraft-style F3 Engine Inspector HUD
@@ -1578,6 +1587,26 @@ function openCoursework() {
 
 document.getElementById("terminalMenuBtn")?.addEventListener("click", () => { closeNavDrop(); openTerminal(); });
 document.getElementById("skillGraphMenuBtn")?.addEventListener("click", () => { closeNavDrop(); openSkillGraph(); });
+function snapPostcard() {
+  audio.playShutter();
+  const label = activeInterior ? (ui.hudLocation?.textContent || "INTERIOR") : atmosphere.weatherMode;
+  livingWorld.takePostcardSnap(canvas, label);
+}
+
+function saveExplorerCard() {
+  audio.playConfirm();
+  downloadExplorerCard({
+    visitedCount: visited.size,
+    totalLocations: LOCATIONS.length,
+    coins: gameplay.coinsCollected.size,
+    totalCoins: INITIAL_COINS.length,
+    score: arcade.score,
+    snakeBest: getSnakeBest(),
+  });
+}
+
+document.getElementById("snapMenuBtn")?.addEventListener("click", () => { closeNavDrop(); snapPostcard(); });
+document.getElementById("licenseMenuBtn")?.addEventListener("click", () => { closeNavDrop(); saveExplorerCard(); });
 document.getElementById("courseworkMenuBtn")?.addEventListener("click", () => { closeNavDrop(); openCoursework(); });
 
 window.addEventListener("keydown", (e) => {
@@ -1590,6 +1619,16 @@ window.addEventListener("keydown", (e) => {
     toggleEngineHud();
   } else if ((e.key === "p" || e.key === "P") && started && !ui.isModalOpen() && !cutscene.active && document.activeElement?.tagName !== "INPUT") {
     toggleAstarOverlay();
+  } else if ((e.key === "c" || e.key === "C") && started && !ui.isModalOpen() && !cutscene.active && document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "TEXTAREA") {
+    snapPostcard();
+  } else if ((e.key === "e" || e.key === "E") && started && !activeInterior && !ui.isModalOpen() && livingWorld.isNearSnowman(player, atmosphere.snowMix)) {
+    const built = livingWorld.toggleSnowman();
+    audio.playDiscover();
+    feedback("medium");
+    ui.showAchievement({
+      title: built ? "Frosty Friend!" : "Hat Removed",
+      desc: built ? "You dressed up the north-pond snowman with a scarf & top hat!" : "Snowman back to classic cozy look.",
+    });
   } else if (e.key === "?" && started && !cutscene.active && document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "TEXTAREA") {
     e.preventDefault();
     openControlsSheet();

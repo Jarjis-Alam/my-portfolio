@@ -13,6 +13,7 @@ class RetroAudio {
     this.ambienceVol = 1;
     this.bgmTimer = null;
     this.bgmAudio = null;
+    this.insideMode = false;
     this.rainNode = null;
     this.rainGain = null;
     this.stepIdx = 0;
@@ -139,13 +140,38 @@ class RetroAudio {
     osc.stop(now + dur + 0.02);
   }
 
-  playStep() {
+  setRoomMuffle(inside) {
+    this.insideMode = Boolean(inside);
+    if (this.bgmAudio) {
+      const target = this.insideMode ? this.bgmVol * 0.52 : this.bgmVol;
+      this.bgmAudio.volume = Math.max(0, Math.min(1, target));
+    }
+    if (this.rainGain && this.ctx) {
+      const base = this.insideMode ? 0.032 : 0.11;
+      this.rainGain.gain.setTargetAtTime(base * this.ambienceVol, this.ctx.currentTime, 0.12);
+    }
+  }
+
+  playStep(surface = "grass") {
     const now = performance.now();
     if (!this.enabled || now - this.lastStepAt < 190) return;
     this.lastStepAt = now;
-    const pitch = this.stepIdx % 2 === 0 ? 155 : 132;
+    const even = this.stepIdx % 2 === 0;
     this.stepIdx++;
-    this.tone(pitch, 0.045, "triangle", 0.028);
+    if (surface === "snow") {
+      this.tone(even ? 210 : 185, 0.055, "sawtooth", 0.014);
+    } else if (surface === "wood") {
+      this.tone(even ? 120 : 102, 0.05, "square", 0.016);
+    } else if (surface === "stone") {
+      this.tone(even ? 195 : 172, 0.04, "triangle", 0.022);
+    } else {
+      this.tone(even ? 155 : 132, 0.045, "triangle", 0.028);
+    }
+  }
+
+  playShutter() {
+    this.tone(920, 0.035, "square", 0.03);
+    this.tone(420, 0.05, "triangle", 0.028, 0.03);
   }
 
   playSelect() {
