@@ -138,8 +138,8 @@ export class LivingWorld {
   }
 
   update(dt, weatherMode, effectiveTimeId, reducedMotion) {
-    // Detect RAIN -> CLEAR transition to trigger fountain rainbow
-    if (this.prevWeather === "RAIN" && weatherMode !== "RAIN") {
+    // Detect RAIN -> CLEAR transition to trigger fountain rainbow (never in SNOW)
+    if (this.prevWeather === "RAIN" && weatherMode === "CLEAR") {
       this.rainbowTimer = 7.5;
     }
     this.prevWeather = weatherMode;

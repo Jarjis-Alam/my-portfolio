@@ -19,7 +19,7 @@ import { findPath } from "./pathfinding.js";
 import { RetroArcade } from "./arcade.js";
 import { OverworldNPCs } from "./npcs.js?v=2";
 import { IntroCutscene } from "./cutscene.js?v=5";
-import { LivingWorld, downloadExplorerCard, LORE_SCROLLS } from "./living-world.js?v=2";
+import { LivingWorld, downloadExplorerCard, LORE_SCROLLS } from "./living-world.js?v=3";
 import {
   renderBriefingHTML,
   renderWorldMapHTML,
@@ -1342,11 +1342,11 @@ function loop(now) {
     world.render(ctx, drawPlayerState, elapsed, hoveredLocId, nearbyLoc, visited, reducedMotion, atmosphere.effectiveTimeId, atmosphere.snowMix, atmosphere.rainMix);
     npcs.render(ctx, elapsed, nearbyNpc);
     livingWorld.renderOverworldEffects(ctx, elapsed, atmosphere.effectiveTimeId, atmosphere.snowMix);
-    livingWorld.renderBarks(ctx, player, npcs.npcs, elapsed, atmosphere.weatherMode, atmosphere.effectiveTimeId);
     atmosphere.renderFootprints(ctx);
     gameplay.renderWorldObjects(ctx, drawPlayerState, elapsed);
     arcade.renderOverworld(ctx, elapsed);
     arcade.renderShotsAndPopups(ctx);
+    livingWorld.renderBarks(ctx, player, npcs.npcs, elapsed, atmosphere.weatherMode, atmosphere.effectiveTimeId);
     if ((atForestEdge || atNorthDanger) && !activeInterior) {
       const wx = Math.round(player.x);
       const wy = Math.round(player.y - 34 + Math.sin(elapsed * 8) * 1.5);

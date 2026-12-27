@@ -16,6 +16,7 @@
 </p>
 
 <p>
+  <a href="https://jarjis.is-a.dev"><img src="https://img.shields.io/badge/LIVE_DEMO-jarjis.is--a.dev-F5D16B?style=flat-square&logo=googlechrome&logoColor=101928" alt="Live Demo" /></a>
   <a href="https://github.com/Jarjis-Alam"><img src="https://img.shields.io/badge/GitHub-Jarjis--Alam-17243A?style=flat-square&logo=github&logoColor=F5D16B" alt="GitHub" /></a>
   <a href="https://linkedin.com/in/jarjisalam/"><img src="https://img.shields.io/badge/LinkedIn-jarjisalam-0A66C2?style=flat-square&logo=linkedin&logoColor=white" alt="LinkedIn" /></a>
   <a href="mailto:jarjisalam19@gmail.com"><img src="https://img.shields.io/badge/Email-jarjisalam19%40gmail.com-E58B50?style=flat-square&logo=gmail&logoColor=white" alt="Email" /></a>
@@ -63,9 +64,9 @@
 | :---: | :---: |
 | ![Toolkit Chests](./ss/toolkit-chests.jpg) | ![Post Office](./ss/post-office.jpg) |
 
-| Guild Hall (Experience & Certificates) | Character Profile Modal |
+| Guild Hall (Experience & Certificates) | Mobile Menu (`390×844`) |
 | :---: | :---: |
-| ![Guild Hall Interior](./ss/127.0.0.1_8765_%20(4).png) | ![Character Profile](./ss/127.0.0.1_8765_%20(6).png) |
+| ![Guild Hall Interior](./ss/127.0.0.1_8765_%20(4).png) | <img src="./ss/mobile-menu.jpg" alt="Mobile Menu" width="240" /> |
 
 ---
 
@@ -96,9 +97,11 @@
 
 ## 🎮 Key Features & Mechanics
 
-- **Cinematic Intro & Transition**: 8-second `boot-intro.mp4` startup sequence with unmuted-first audio handling, skip option, and a **180-particle golden pixel dissolve** into Village Square.
-- **Dynamic Time of Day**: Smoothly crossfading **☀ DAY**, **DUSK** (golden-hour sunset sky, sun rays, backlit clouds), and **☾ NIGHT** (full pixel moon, drifting clouds, shooting star, tight warm amber lamp glows, cyan fountain).
-- **Dynamic Weather & Audio**: Switch between `CLEAR`, `LEAVES`, **`RAIN`** (storm clouds, slanted rain, wet cobbles, puddle ripples, lightning bolts, synthesized rain patter & thunder), **`SNOW`** (textured white snow ground, snow-capped trees & roofs, hanging icicles, frozen pond, recessed snow footprints), and **`AUTO`** — plus looping low-volume **Night Shade** 8-bit BGM & live **`MIX`** volume popover.
+- **Cinematic Intro & Transition**: Fast-streaming `1.9 MB` `boot-intro.mp4` (`1280×720`, `faststart`) with stall/timeout fallback and a **180-particle golden pixel dissolve** into Village Square.
+- **Dynamic Time of Day**: Smoothly crossfading **☀ DAY** (clear blue sky, radiant pixel sun, pulsing rays, fluffy clouds & birds), **DUSK** (golden-hour setting sun, amber sunbeams & backlit clouds), and **☾ NIGHT** (full pixel moon, drifting clouds, shooting stars, tight warm amber lamp glows & glowing cyan fountain).
+- **Dynamic Weather, Seasons & Room-Aware Audio**: Switch between `CLEAR`, `LEAVES`, **`RAIN`** (storm clouds, slanted rain, wet cobbles, puddle ripples, lightning/thunder, post-rain fountain rainbow), **`SNOW`** (textured white snow ground, snow-capped trees & roofs, icicles, frozen pond, recessed snow footprints & interactive snowman), and **`AUTO`** — plus **Seasonal Themes** (`SPRING` blossoms, `SUMMER` butterflies, `AUTUMN` leaves, `WINTER` drift), looping low-volume custom BGM that softly muffles indoors, and surface-aware footsteps (`grass`, `stone`, `wood`, `snow`).
+- **Living World & Social Sharing**: Cozy animated campfire + benches, **4 collectible Dev Lore scrolls** with real behind-the-scenes engineering notes, weather/time-reactive **NPC & pet micro-barks**, **Polaroid Postcard Snapshot (`C`)**, downloadable **Explorer License PNG card**, and one-click **`COPY LINK`** inside every project modal.
+- **Game-Feel & Accessibility**: Integer-snapped trauma camera shake (respecting `prefers-reduced-motion` + WCAG 2.3.1 thunder flash cap), **SNES gamepad support**, full modal **focus traps + focus restore**, and strict CSP + input escaping (`Zero runtime npm dependencies`).
 - **Hero Intro Cutscene & Transitions**: Full-body custom pixel-art Jarjis character reveal cutscene (once per browser tab session) with typewriter dialogue, waving exit, golden `trail` player arrow, and `d3motion-pro` **iris room wipes**, rolling odometers, and spring modals.
 - **CS Student Toolkit & Labs**: **`JarjisOS v1.0`** terminal shell (`` ` ``), live **A\* Pathfinding Visualizer** (`P`), **`F3` Engine Inspector HUD**, **SQL & RAG Query Lab**, interactive **Skill Graph**, project **Architecture / Code / Tradeoffs / Live Repos** tabs, playable **Pixel Snake**, **`?` Controls Cheat Sheet**, and `F12` DevTools Console greeting.
 - **Retro Arcade Homages**:
@@ -130,6 +133,8 @@
 | Live A\* Pathfinding / Engine HUD | `P` / `F3` | `MENU ▾ → A* DEBUG` |
 | Controls Cheat Sheet | `?` | `MENU ▾ → CONTROLS` |
 | Quick Jump Spellbook | `Ctrl+K` / `Cmd+K` | `MENU ▾` |
+| Polaroid Postcard Snapshot | `C` | `MENU ▾ → SNAP POSTCARD` |
+| Gamepad (SNES / Xbox) | D-pad/Stick · `A` Act · `B` Jump/Close · `Start` `⌘K` | — |
 | Emote Bubbles | `1` ♥ · `2` ! · `3` ♪ · `4` ★ | — |
 | Close Modal / Exit House | `Esc` | `ESC ✕` / `← WORLD` |
 
@@ -156,8 +161,12 @@
 │   ├── npcs.js                       # Roaming villagers, dogs, cats & birds
 │   ├── pathfinding.js                # 8-direction A* obstacle-avoiding pathfinder
 │   ├── motion.js                     # D3 Motion spring UI & particle dissolve
-│   ├── audio.js                      # Web Audio SFX, chiptune BGM, rain & thunder
-│   └── ui.js                         # Modals, station views, filters & contact form
+│   ├── audio.js                      # Web Audio SFX, room-aware BGM, rain & thunder
+│   ├── living-world.js               # Micro-barks, campfire, lore scrolls, seasons & snap
+│   ├── features.js                   # Briefing, world map, trophies, Snake & GH feed
+│   ├── cs-features.js                # Terminal shell, skill graph & language breakdown
+│   ├── cs-lab.js                     # SQL/RAG query lab, controls sheet & changelog
+│   └── ui.js                         # Modals, focus traps, station views & copy-link
 ├── d3motion-pro/                     # Zero-dependency spring physics engine
 └── ss/                               # Project screenshots
 ```
@@ -167,8 +176,8 @@
 ## 🛠️ Run Locally
 
 ```bash
-git clone https://github.com/Jarjis-Alam/the-pixelverse.git
-cd the-pixelverse
+git clone https://github.com/Jarjis-Alam/my-portfolio.git
+cd my-portfolio
 python3 -m http.server 8765
 ```
 
