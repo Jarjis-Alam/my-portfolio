@@ -51,6 +51,47 @@ const BARK_LINES = {
   },
 };
 
+export const SEASONS = [
+  { id: "OFF", label: "AUTO" },
+  { id: "SPRING", label: "SPRING" },
+  { id: "SUMMER", label: "SUMMER" },
+  { id: "AUTUMN", label: "AUTUMN" },
+  { id: "WINTER", label: "WINTER" },
+];
+
+export const LORE_SCROLLS = [
+  {
+    id: "zero_fw",
+    title: "Dev Note #1 · Zero Frameworks",
+    x: 15.2 * TILE,
+    y: 8.6 * TILE,
+    note: "THE PIXELVERSE runs on pure vanilla HTML, CSS, and ES Modules—no React, no bundler, zero runtime npm packages.",
+  },
+  {
+    id: "astar_grid",
+    title: "Dev Note #2 · A* Pathfinding",
+    x: 24.6 * TILE,
+    y: 11.4 * TILE,
+    note: "Click anywhere to walk: a grid-based A* solver routes around cottages, trees, and the north pond. Press P to watch it live!",
+  },
+  {
+    id: "pixel_crisp",
+    title: "Dev Note #3 · Crisp Pixels",
+    x: 14.8 * TILE,
+    y: 21.4 * TILE,
+    note: "Camera shake and zoom snap coordinates to integer canvas pixels with imageSmoothingEnabled = false so sprites never shimmer.",
+  },
+  {
+    id: "weather_mix",
+    title: "Dev Note #4 · Blended Weather",
+    x: 24.2 * TILE,
+    y: 22.8 * TILE,
+    note: "Day, Dusk, Night, Rain, and Snow blend via continuous mix weights so the village transitions smoothly without hard cuts.",
+  },
+];
+
+const LORE_KEY = "pv_lore_v1";
+
 export class LivingWorld {
   constructor() {
     this.prevWeather = "CLEAR";
@@ -59,6 +100,41 @@ export class LivingWorld {
     this.starCooldown = 4;
     this.snowmanBuilt = false;
     this.shutterAlpha = 0;
+    this.seasonIdx = 0;
+    this.seasonParticles = Array.from({ length: 24 }, (_, i) => ({
+      x: ((i * 73) % 640),
+      y: ((i * 47) % 440),
+      speed: 14 + (i % 5) * 4,
+      phase: i * 1.1,
+    }));
+    this.foundLore = new Set();
+    try {
+      const saved = JSON.parse(localStorage.getItem(LORE_KEY) || "[]");
+      if (Array.isArray(saved)) saved.forEach((id) => this.foundLore.add(id));
+    } catch {}
+  }
+
+  get season() {
+    return SEASONS[this.seasonIdx];
+  }
+
+  cycleSeason() {
+    this.seasonIdx = (this.seasonIdx + 1) % SEASONS.length;
+    return this.season;
+  }
+
+  collectNearbyLore(player) {
+    for (const s of LORE_SCROLLS) {
+      if (this.foundLore.has(s.id)) continue;
+      if (Math.hypot(player.x - s.x, player.y - s.y) < 16) {
+        this.foundLore.add(s.id);
+        try {
+          localStorage.setItem(LORE_KEY, JSON.stringify([...this.foundLore]));
+        } catch {}
+        return s;
+      }
+    }
+    return null;
   }
 
   update(dt, weatherMode, effectiveTimeId, reducedMotion) {
@@ -94,6 +170,25 @@ export class LivingWorld {
 
     if (this.shutterAlpha > 0) {
       this.shutterAlpha = Math.max(0, this.shutterAlpha - dt * 2.8);
+    }
+
+    // Seasonal ambient particles
+    const sid = this.season.id;
+    if (!reducedMotion && sid !== "OFF") {
+      for (const p of this.seasonParticles) {
+        if (sid === "SUMMER") {
+          p.x += Math.sin(p.phase) * 14 * dt;
+          p.y += Math.cos(p.phase * 1.3) * 8 * dt;
+          p.phase += dt * 1.8;
+        } else {
+          p.x += (Math.sin(p.phase) * 10 + (sid === "AUTUMN" ? 12 : 6)) * dt;
+          p.y += p.speed * dt;
+          p.phase += dt * 1.2;
+        }
+        if (p.y > 440) { p.y = -6; p.x = Math.random() * 640; }
+        if (p.x > 650) p.x = -6;
+        if (p.x < -10) p.x = 640;
+      }
     }
   }
 
@@ -179,6 +274,106 @@ export class LivingWorld {
         ctx.stroke();
         ctx.fillStyle = "#FFFFFF";
         ctx.fillRect(Math.round(s.x) - 1, Math.round(s.y) - 1, 2, 2);
+      }
+      ctx.restore();
+    }
+
+    // 4. Cozy pixel campfire + two wooden benches (east of plaza)
+    const fx = Math.round(24.4 * TILE);
+    const fy = Math.round(17.4 * TILE);
+    ctx.save();
+    // Warm flickering glow at DUSK/NIGHT
+    if (effectiveTimeId !== "DAY") {
+      const r = 26 + Math.sin(elapsed * 8) * 3;
+      const g = ctx.createRadialGradient(fx, fy - 2, 2, fx, fy - 2, r);
+      g.addColorStop(0, "rgba(255, 196, 98, 0.42)");
+      g.addColorStop(0.55, "rgba(235, 118, 52, 0.16)");
+      g.addColorStop(1, "rgba(235, 118, 52, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(fx, fy - 2, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Two cozy benches flanking the fire
+    const drawBench = (bx, by) => {
+      ctx.fillStyle = "rgba(23, 36, 58, 0.25)";
+      ctx.fillRect(bx - 1, by + 3, 14, 3);
+      ctx.fillStyle = "#6F462A";
+      ctx.fillRect(bx, by, 12, 3);
+      ctx.fillStyle = "#9C6A42";
+      ctx.fillRect(bx, by, 12, 1);
+      ctx.fillStyle = "#3E2618";
+      ctx.fillRect(bx + 1, by + 3, 2, 2);
+      ctx.fillRect(bx + 9, by + 3, 2, 2);
+    };
+    drawBench(fx - 20, fy - 1);
+    drawBench(fx + 8, fy - 1);
+    // Stones & crossed logs
+    ctx.fillStyle = "#48566B";
+    ctx.fillRect(fx - 5, fy + 1, 10, 4);
+    ctx.fillStyle = "#7D8DA3";
+    ctx.fillRect(fx - 4, fy, 8, 3);
+    ctx.fillStyle = "#5D3822";
+    ctx.fillRect(fx - 4, fy + 1, 8, 2);
+    // Animated flame pixels
+    const fl = Math.sin(elapsed * 14) > 0 ? 1 : 0;
+    ctx.fillStyle = "#E56534";
+    ctx.fillRect(fx - 3, fy - 4 - fl, 6, 5 + fl);
+    ctx.fillStyle = "#F5A63E";
+    ctx.fillRect(fx - 2, fy - 3 - fl, 4, 4);
+    ctx.fillStyle = "#FFF2A6";
+    ctx.fillRect(fx - 1, fy - 2, 2, 2);
+    // Floating embers
+    for (let i = 0; i < 3; i++) {
+      const et = (elapsed * 1.4 + i * 0.37) % 1;
+      const ex = fx + Math.sin(et * 8 + i) * 4;
+      const ey = fy - 4 - et * 16;
+      ctx.globalAlpha = (1 - et) * 0.9;
+      ctx.fillStyle = i % 2 === 0 ? "#FFD86B" : "#FF8A4C";
+      ctx.fillRect(Math.round(ex), Math.round(ey), 1, 1);
+    }
+    ctx.restore();
+
+    // 5. Collectible "Dev Lore" glowing scrolls
+    ctx.save();
+    for (const s of LORE_SCROLLS) {
+      if (this.foundLore.has(s.id)) continue;
+      const sx = Math.round(s.x);
+      const sy = Math.round(s.y + Math.sin(elapsed * 3.5 + s.x) * 1.5);
+      // Soft halo
+      ctx.fillStyle = "rgba(245, 209, 107, 0.28)";
+      ctx.fillRect(sx - 5, sy - 5, 10, 10);
+      // Rolled parchment pixel scroll
+      ctx.fillStyle = "#17243A";
+      ctx.fillRect(sx - 4, sy - 3, 8, 6);
+      ctx.fillStyle = "#FFF3C4";
+      ctx.fillRect(sx - 3, sy - 2, 6, 4);
+      ctx.fillStyle = "#D95757";
+      ctx.fillRect(sx - 1, sy - 2, 2, 4);
+    }
+    ctx.restore();
+
+    // 6. Seasonal ambient particles
+    const sid = this.season.id;
+    if (sid !== "OFF") {
+      ctx.save();
+      for (const p of this.seasonParticles) {
+        const px = Math.round(p.x);
+        const py = Math.round(p.y);
+        if (sid === "SPRING") {
+          ctx.fillStyle = "#FFC2D9";
+          ctx.fillRect(px, py, 2, 2);
+        } else if (sid === "SUMMER") {
+          ctx.fillStyle = Math.sin(p.phase * 5) > 0 ? "#FFF08A" : "#FFD166";
+          ctx.fillRect(px, py, 2, 1);
+          ctx.fillRect(px + 2, py + 1, 1, 1);
+        } else if (sid === "AUTUMN") {
+          ctx.fillStyle = p.speed > 20 ? "#E58B50" : "#F5C25B";
+          ctx.fillRect(px, py, 2, 2);
+        } else if (sid === "WINTER") {
+          ctx.fillStyle = "#EAF6FF";
+          ctx.fillRect(px, py, 2, 2);
+        }
       }
       ctx.restore();
     }

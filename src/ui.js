@@ -556,6 +556,7 @@ export class GameUI {
           <button type="button" class="filter-pill" data-ptab="tradeoffs" role="tab" aria-selected="false">TRADEOFFS</button>
           <button type="button" class="filter-pill" data-ptab="stack" role="tab" aria-selected="false">TECH STACK</button>
           <button type="button" class="filter-pill" data-ptab="gh" role="tab" aria-selected="false">LIVE REPOS</button>
+          <button type="button" class="filter-pill" id="copyProjLinkBtn" aria-label="Copy direct link to this project">COPY LINK</button>
         </div>
         <div id="projTabBody">
           <p class="rpg-text">${project.summary}</p>
@@ -605,6 +606,18 @@ export class GameUI {
           mountGithubFeed(tabBody.querySelector("#ghRepoSlot"));
         }
       });
+    });
+    document.getElementById("copyProjLinkBtn")?.addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      const url = `${window.location.origin}${window.location.pathname}#${project.id}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        btn.textContent = "COPIED!";
+        audio.playConfirm();
+        setTimeout(() => { btn.textContent = "COPY LINK"; }, 1400);
+      } catch {
+        btn.textContent = `#${project.id}`;
+      }
     });
     document.getElementById("prevProjBtn")?.addEventListener("click", () => {
       audio.playSelect();
@@ -729,6 +742,11 @@ export class GameUI {
         <span class="nav-jump-code">?</span>
         <span>CONTROLS</span>
         <span class="nav-jump-sec">Keys</span>
+      </button>` +
+      `<button type="button" class="nav-jump-btn" id="seasonMenuBtn" style="color:#ffc2d9;">
+        <span class="nav-jump-code">❀</span>
+        <span>SEASON: AUTO</span>
+        <span class="nav-jump-sec">Theme</span>
       </button>` +
       `<button type="button" class="nav-jump-btn" id="snapMenuBtn" style="color:#f5d16b;">
         <span class="nav-jump-code">📷</span>

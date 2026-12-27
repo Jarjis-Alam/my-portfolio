@@ -454,11 +454,7 @@ export function drawBuilding(ctx, loc, tileSize, tick, isHovered, isVisited, sno
     ctx.restore();
   }
 
-  if (isHovered) {
-    ctx.strokeStyle = PALETTE.yellow;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-  }
+  // Subtle hover feedback goes on the nameplate sign below instead of a box around the building
 
   // Distinct pixel nameplate sign below each building
   const signLabels = {
@@ -476,9 +472,9 @@ export function drawBuilding(ctx, loc, tileSize, tick, isHovered, isVisited, sno
     const sw = Math.max(30, label.length * 5.2 + 8);
     const sx = Math.round(x + w / 2 - sw / 2);
     const sy = Math.round(y + h - 4);
-    px(ctx, sx, sy, sw, 9, PALETTE.outline);
+    px(ctx, sx, sy, sw, 9, isHovered ? PALETTE.yellow : PALETTE.outline);
     px(ctx, sx + 1, sy + 1, sw - 2, 7, isVisited ? "#315C43" : PALETTE.navy);
-    ctx.fillStyle = isVisited ? "#BDF2B0" : loc.color;
+    ctx.fillStyle = isHovered ? "#FFF6D1" : isVisited ? "#BDF2B0" : loc.color;
     ctx.fillText(label, Math.round(x + w / 2), sy + 5);
   }
 

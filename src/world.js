@@ -11,7 +11,7 @@ import {
   drawPlayerArrow,
   drawTree,
   drawWorldPrompt,
-} from "./sprites.js?v=6";
+} from "./sprites.js?v=7";
 
 export const TILE = 16;
 export const MAP_COLS = 40;

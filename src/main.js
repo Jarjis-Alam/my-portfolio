@@ -2,9 +2,9 @@
 
 import { CERTIFICATES, LOCATIONS, PROJECTS, SKILL_CATEGORIES } from "./data.js?v=2";
 import { audio } from "./audio.js?v=12";
-import { GameWorld, MAP_COLS, MAP_ROWS, TILE, WORLD_H, WORLD_W } from "./world.js?v=8";
-import { GameUI } from "./ui.js?v=19";
-import { actLabel, drawPlayer } from "./sprites.js?v=6";
+import { GameWorld, MAP_COLS, MAP_ROWS, TILE, WORLD_H, WORLD_W } from "./world.js?v=9";
+import { GameUI } from "./ui.js?v=20";
+import { actLabel, drawPlayer } from "./sprites.js?v=7";
 import { createSpring } from "./motion.js?v=3";
 import { InteriorRoom, hasInterior } from "./interiors.js?v=10";
 import { Atmosphere, drawMinimap } from "./extras.js?v=10";
@@ -19,7 +19,7 @@ import { findPath } from "./pathfinding.js";
 import { RetroArcade } from "./arcade.js";
 import { OverworldNPCs } from "./npcs.js?v=2";
 import { IntroCutscene } from "./cutscene.js?v=5";
-import { LivingWorld, downloadExplorerCard } from "./living-world.js?v=1";
+import { LivingWorld, downloadExplorerCard, LORE_SCROLLS } from "./living-world.js?v=2";
 import {
   renderBriefingHTML,
   renderWorldMapHTML,
@@ -583,7 +583,18 @@ tourBtn?.addEventListener("click", () => {
   tourTimer = setInterval(stepTour, 4200);
 });
 
-// Clickable minimap warp to any building
+// Clickable minimap warp to any building + hover tooltip
+minimapCanvas?.addEventListener("mousemove", (e) => {
+  if (!started) return;
+  const r = minimapCanvas.getBoundingClientRect();
+  const tx = ((e.clientX - r.left) / r.width) * MAP_COLS;
+  const ty = ((e.clientY - r.top) / r.height) * MAP_ROWS;
+  const hit = LOCATIONS.find(
+    (l) => tx >= l.x - 1 && tx <= l.x + l.w + 1 && ty >= l.y - 1 && ty <= l.y + l.h + 1
+  );
+  minimapCanvas.style.cursor = hit ? "pointer" : "default";
+  minimapCanvas.title = hit ? `Click to warp: ${hit.name}` : "World Minimap (double-click to open map)";
+});
 minimapCanvas?.addEventListener("click", (e) => {
   if (!started) return;
   const r = minimapCanvas.getBoundingClientRect();
@@ -594,6 +605,8 @@ minimapCanvas?.addEventListener("click", (e) => {
   );
   if (hit) {
     audio.playWarp();
+    feedback("medium");
+    world.spawnDiscoveryBurst(hit.doorX * TILE, hit.doorY * TILE, hit.color);
     enterLocation(hit);
   }
 });
@@ -1270,6 +1283,18 @@ function loop(now) {
     }
   });
   livingWorld.update(dt, atmosphere.weatherMode, atmosphere.effectiveTimeId, reducedMotion);
+  if (!activeInterior && started && !cutscene.active) {
+    const lore = livingWorld.collectNearbyLore(player);
+    if (lore) {
+      audio.playDiscover();
+      feedback("medium");
+      world.spawnDiscoveryBurst(lore.x, lore.y, "#F5D16B");
+      ui.showAchievement({
+        title: `${lore.title} (${livingWorld.foundLore.size}/${LORE_SCROLLS.length})`,
+        desc: lore.note,
+      });
+    }
+  }
   updateCamera(dt);
   const targetZoom = !reducedMotion && !activeInterior && !cutscene.active && nearbyLoc ? 1.06 : 1;
   camZoomSpring.setTarget(targetZoom, "soft");
@@ -1605,6 +1630,12 @@ function saveExplorerCard() {
   });
 }
 
+document.getElementById("seasonMenuBtn")?.addEventListener("click", (e) => {
+  const s = livingWorld.cycleSeason();
+  audio.playSelect();
+  const label = e.currentTarget.querySelector("span:nth-child(2)");
+  if (label) label.textContent = `SEASON: ${s.label}`;
+});
 document.getElementById("snapMenuBtn")?.addEventListener("click", () => { closeNavDrop(); snapPostcard(); });
 document.getElementById("licenseMenuBtn")?.addEventListener("click", () => { closeNavDrop(); saveExplorerCard(); });
 document.getElementById("courseworkMenuBtn")?.addEventListener("click", () => { closeNavDrop(); openCoursework(); });
