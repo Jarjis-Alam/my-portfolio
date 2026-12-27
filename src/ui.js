@@ -379,11 +379,34 @@ export class GameUI {
       const handleIntroEnd = () => {
         if (this.introEnded) return;
         this.introEnded = true;
+        if (this._stallTimer) { clearTimeout(this._stallTimer); this._stallTimer = null; }
+        if (this._maxBootTimer) { clearTimeout(this._maxBootTimer); this._maxBootTimer = null; }
         if (this.introEnterPill) this.introEnterPill.hidden = false;
         if (this.skipBtn) this.skipBtn.textContent = "START GAME →";
       };
 
+      const clearStall = () => {
+        if (this._stallTimer) { clearTimeout(this._stallTimer); this._stallTimer = null; }
+      };
+      const armStallFallback = () => {
+        if (this.introEnded || this._stallTimer) return;
+        this._stallTimer = setTimeout(() => {
+          if (!this.introEnded && this.introVideo.currentTime < 0.2) {
+            this.showStartCard(true);
+          } else if (!this.introEnded) {
+            handleIntroEnd();
+          }
+        }, 4500);
+      };
+
       this.introVideo.addEventListener("ended", handleIntroEnd);
+      this.introVideo.addEventListener("playing", clearStall);
+      this.introVideo.addEventListener("canplay", clearStall);
+      this.introVideo.addEventListener("waiting", armStallFallback);
+      this.introVideo.addEventListener("stalled", armStallFallback);
+      this._maxBootTimer = setTimeout(() => {
+        if (!this.introEnded) handleIntroEnd();
+      }, 12000);
       this.introVideo.addEventListener("timeupdate", () => {
         if (
           this.introVideo.duration > 0 &&
