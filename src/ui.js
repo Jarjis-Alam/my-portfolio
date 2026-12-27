@@ -31,7 +31,7 @@ import {
   springToastIn,
   springToastOut,
   staggerSpringReveal,
-} from "./motion.js?v=2";
+} from "./motion.js?v=3";
 
 // Crisp pixel-art SVG emblems for each real project (no blur, pure crisp rects)
 function projectPixelArt(theme, accent) {

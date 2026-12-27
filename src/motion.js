@@ -152,9 +152,16 @@ export function createModalSpring(modalEl, backdropEl) {
     const op = clamp(soft(clamp(v)), 0, 1);
     backdropEl.style.opacity = op.toFixed(3);
     modalEl.style.opacity = op.toFixed(3);
-    const ty = mix(28, 0, p);
-    const sc = mix(0.92, 1, p);
-    modalEl.style.transform = `translate(-50%, calc(-50% + ${ty.toFixed(2)}px)) scale(${sc.toFixed(4)})`;
+    const isMobile = typeof window !== "undefined" && window.innerWidth <= 640;
+    if (isMobile) {
+      // Bottom-sheet animation on narrow phones — never translate(-50%, -50%) offscreen
+      const ty = mix(36, 0, p);
+      modalEl.style.transform = `translate3d(0, ${ty.toFixed(2)}px, 0)`;
+    } else {
+      const ty = mix(28, 0, p);
+      const sc = mix(0.92, 1, p);
+      modalEl.style.transform = `translate(-50%, calc(-50% + ${ty.toFixed(2)}px)) scale(${sc.toFixed(4)})`;
+    }
   };
 
   const task = {

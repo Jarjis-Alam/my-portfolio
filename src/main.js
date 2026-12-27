@@ -3,9 +3,9 @@
 import { CERTIFICATES, LOCATIONS, PROJECTS, SKILL_CATEGORIES } from "./data.js?v=2";
 import { audio } from "./audio.js?v=10";
 import { GameWorld, MAP_COLS, MAP_ROWS, TILE, WORLD_H, WORLD_W } from "./world.js?v=8";
-import { GameUI } from "./ui.js?v=14";
+import { GameUI } from "./ui.js?v=15";
 import { actLabel, drawPlayer } from "./sprites.js?v=6";
-import { createSpring } from "./motion.js?v=2";
+import { createSpring } from "./motion.js?v=3";
 import { InteriorRoom, hasInterior } from "./interiors.js?v=10";
 import { Atmosphere, drawMinimap } from "./extras.js?v=9";
 import {
