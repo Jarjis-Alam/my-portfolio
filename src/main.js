@@ -1221,6 +1221,7 @@ function loop(now) {
 
   if (!started) {
     renderIntroSprite(elapsed);
+    return; // Keep 100% of CPU/GPU free for the boot intro video
   } else if (cutscene.active) {
     cutscene.update(dt, player);
   } else if (!ui.isModalOpen()) {
